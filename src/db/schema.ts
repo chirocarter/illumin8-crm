@@ -1,8 +1,12 @@
 import { sqliteTable, text, integer, real, blob, index, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
-import { sql } from "drizzle-orm";
+import { dbNow } from "@/lib/dates";
 
 // All datetimes are stored as local ISO strings ("YYYY-MM-DDTHH:mm:ss") so that
 // date-range filtering is plain lexicographic comparison — readable and deterministic.
+// "Local" means Albuquerque (America/Denver). The database runs on UTC, so
+// timestamp columns are stamped by the app with $defaultFn(dbNow). The tables
+// still carry datetime('now','localtime') defaults from the migrations; those
+// only fire for raw SQL inserts, which should pass dbNow() explicitly.
 
 export const users = sqliteTable("users", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -32,7 +36,7 @@ export const users = sqliteTable("users", {
   // What an hour of this person's time costs. Logged hours are multiplied by it
   // to give the labour half of marketing spend.
   hourlyRate: real("hourly_rate").notNull().default(0),
-  createdAt: text("created_at").notNull().default(sql`(datetime('now','localtime'))`),
+  createdAt: text("created_at").notNull().$defaultFn(dbNow),
 });
 
 // A market the clinic operates in (e.g. Albuquerque). Cities contain clinic
@@ -42,7 +46,7 @@ export const cities = sqliteTable("cities", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   name: text("name").notNull(),
   active: integer("active", { mode: "boolean" }).notNull().default(true),
-  createdAt: text("created_at").notNull().default(sql`(datetime('now','localtime'))`),
+  createdAt: text("created_at").notNull().$defaultFn(dbNow),
 });
 
 export const locations = sqliteTable("locations", {
@@ -115,7 +119,7 @@ export const accounts = sqliteTable("accounts", {
   //   userId → who created it (powers per-person stats)
   cityId: integer("city_id").references(() => cities.id),
   userId: integer("user_id").references(() => users.id),
-  createdAt: text("created_at").notNull().default(sql`(datetime('now','localtime'))`),
+  createdAt: text("created_at").notNull().$defaultFn(dbNow),
 });
 
 export const contacts = sqliteTable("contacts", {
@@ -136,7 +140,7 @@ export const contacts = sqliteTable("contacts", {
   nextFollowUpAt: text("next_follow_up_at"),
   cityId: integer("city_id").references(() => cities.id),
   userId: integer("user_id").references(() => users.id),
-  createdAt: text("created_at").notNull().default(sql`(datetime('now','localtime'))`),
+  createdAt: text("created_at").notNull().$defaultFn(dbNow),
 });
 
 export const campaigns = sqliteTable("campaigns", {
@@ -167,7 +171,7 @@ export const campaigns = sqliteTable("campaigns", {
   slotCapacity: integer("slot_capacity").notNull().default(1), // people per window
   cityId: integer("city_id").references(() => cities.id),
   userId: integer("user_id").references(() => users.id),
-  createdAt: text("created_at").notNull().default(sql`(datetime('now','localtime'))`),
+  createdAt: text("created_at").notNull().$defaultFn(dbNow),
 });
 
 /**
@@ -186,7 +190,7 @@ export const screeningBookings = sqliteTable("screening_bookings", {
   slotStart: text("slot_start").notNull(), // "YYYY-MM-DDTHH:mm:00", a window start from lib/screening
   cityId: integer("city_id").references(() => cities.id),
   userId: integer("user_id").references(() => users.id),
-  createdAt: text("created_at").notNull().default(sql`(datetime('now','localtime'))`),
+  createdAt: text("created_at").notNull().$defaultFn(dbNow),
 }, (t) => [index("screening_bookings_campaign_slot_idx").on(t.campaignId, t.slotStart)]);
 
 /**
@@ -220,7 +224,7 @@ export const partners = sqliteTable("partners", {
   revenueSpent: real("revenue_spent").notNull().default(0),
   cityId: integer("city_id").references(() => cities.id),
   userId: integer("user_id").references(() => users.id),
-  createdAt: text("created_at").notNull().default(sql`(datetime('now','localtime'))`),
+  createdAt: text("created_at").notNull().$defaultFn(dbNow),
 });
 
 export const opportunities = sqliteTable("opportunities", {
@@ -237,10 +241,10 @@ export const opportunities = sqliteTable("opportunities", {
   clinicLocationId: integer("clinic_location_id").references(() => locations.id),
   notes: text("notes"),
   lossReason: text("loss_reason"),
-  stageChangedAt: text("stage_changed_at").notNull().default(sql`(datetime('now','localtime'))`),
+  stageChangedAt: text("stage_changed_at").notNull().$defaultFn(dbNow),
   cityId: integer("city_id").references(() => cities.id),
   userId: integer("user_id").references(() => users.id),
-  createdAt: text("created_at").notNull().default(sql`(datetime('now','localtime'))`),
+  createdAt: text("created_at").notNull().$defaultFn(dbNow),
 });
 
 export const events = sqliteTable("events", {
@@ -314,7 +318,7 @@ export const events = sqliteTable("events", {
   aiReviewedBy: integer("ai_reviewed_by").references(() => users.id),
   cityId: integer("city_id").references(() => cities.id),
   userId: integer("user_id").references(() => users.id),
-  createdAt: text("created_at").notNull().default(sql`(datetime('now','localtime'))`),
+  createdAt: text("created_at").notNull().$defaultFn(dbNow),
 });
 
 // Long-running initiatives that aren't deals or campaigns — e.g. getting
@@ -329,7 +333,7 @@ export const projects = sqliteTable("projects", {
   accountId: integer("account_id").references(() => accounts.id), // related business, if any
   cityId: integer("city_id").references(() => cities.id),
   userId: integer("user_id").references(() => users.id),
-  createdAt: text("created_at").notNull().default(sql`(datetime('now','localtime'))`),
+  createdAt: text("created_at").notNull().$defaultFn(dbNow),
 });
 
 export const activities = sqliteTable("activities", {
@@ -344,7 +348,7 @@ export const activities = sqliteTable("activities", {
   partnerId: integer("partner_id").references(() => partners.id), // retired — see `partners`
   campaignId: integer("campaign_id").references(() => campaigns.id),
   projectId: integer("project_id").references(() => projects.id),
-  occurredAt: text("occurred_at").notNull().default(sql`(datetime('now','localtime'))`),
+  occurredAt: text("occurred_at").notNull().$defaultFn(dbNow),
   nextFollowUpAt: text("next_follow_up_at"),
   notes: text("notes"),
   // Written by the app rather than by a person — e.g. an event status change.
@@ -353,7 +357,7 @@ export const activities = sqliteTable("activities", {
   systemGenerated: integer("system_generated", { mode: "boolean" }).notNull().default(false),
   cityId: integer("city_id").references(() => cities.id),
   userId: integer("user_id").references(() => users.id),
-  createdAt: text("created_at").notNull().default(sql`(datetime('now','localtime'))`),
+  createdAt: text("created_at").notNull().$defaultFn(dbNow),
 });
 
 export const tasks = sqliteTable("tasks", {
@@ -374,7 +378,7 @@ export const tasks = sqliteTable("tasks", {
   completedAt: text("completed_at"),
   cityId: integer("city_id").references(() => cities.id),
   userId: integer("user_id").references(() => users.id),
-  createdAt: text("created_at").notNull().default(sql`(datetime('now','localtime'))`),
+  createdAt: text("created_at").notNull().$defaultFn(dbNow),
 });
 
 export const leads = sqliteTable("leads", {
@@ -394,7 +398,7 @@ export const leads = sqliteTable("leads", {
   notes: text("notes"),
   cityId: integer("city_id").references(() => cities.id),
   userId: integer("user_id").references(() => users.id),
-  createdAt: text("created_at").notNull().default(sql`(datetime('now','localtime'))`),
+  createdAt: text("created_at").notNull().$defaultFn(dbNow),
 });
 
 export const appointments = sqliteTable("appointments", {
@@ -416,7 +420,7 @@ export const appointments = sqliteTable("appointments", {
   notes: text("notes"),
   cityId: integer("city_id").references(() => cities.id),
   userId: integer("user_id").references(() => users.id),
-  createdAt: text("created_at").notNull().default(sql`(datetime('now','localtime'))`),
+  createdAt: text("created_at").notNull().$defaultFn(dbNow),
 });
 
 export const tags = sqliteTable("tags", {
@@ -454,7 +458,7 @@ export const reportGoals = sqliteTable("report_goals", {
 export const documentFolders = sqliteTable("document_folders", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   name: text("name").notNull(),
-  createdAt: text("created_at").notNull().default(sql`(datetime('now','localtime'))`),
+  createdAt: text("created_at").notNull().$defaultFn(dbNow),
 });
 
 export const documents = sqliteTable("documents", {
@@ -470,7 +474,7 @@ export const documents = sqliteTable("documents", {
   projectId: integer("project_id").references(() => projects.id),
   campaignId: integer("campaign_id").references(() => campaigns.id),
   accountId: integer("account_id").references(() => accounts.id),
-  createdAt: text("created_at").notNull().default(sql`(datetime('now','localtime'))`),
+  createdAt: text("created_at").notNull().$defaultFn(dbNow),
 });
 
 // ---- Marketing spend ----
@@ -487,7 +491,7 @@ export const timeEntries = sqliteTable("time_entries", {
   notes: text("notes"),
   cityId: integer("city_id").references(() => cities.id),
   userId: integer("user_id").references(() => users.id),
-  createdAt: text("created_at").notNull().default(sql`(datetime('now','localtime'))`),
+  createdAt: text("created_at").notNull().$defaultFn(dbNow),
 });
 
 /** Money spent — flyers, catering, giveaways. Optionally tied to who it was for. */
@@ -504,7 +508,7 @@ export const expenses = sqliteTable("expenses", {
   eventId: integer("event_id").references(() => events.id),
   cityId: integer("city_id").references(() => cities.id),
   userId: integer("user_id").references(() => users.id),
-  createdAt: text("created_at").notNull().default(sql`(datetime('now','localtime'))`),
+  createdAt: text("created_at").notNull().$defaultFn(dbNow),
 });
 
 // ============================ AI outreach agent ============================
@@ -526,12 +530,12 @@ export const agentRuns = sqliteTable("agent_runs", {
   trigger: text("trigger"),
   /** Populated when status is failed; null otherwise. */
   error: text("error"),
-  startedAt: text("started_at").notNull().default(sql`(datetime('now','localtime'))`),
+  startedAt: text("started_at").notNull().$defaultFn(dbNow),
   completedAt: text("completed_at"),
   // Inherited from the authenticating agent identity, never from the request.
   cityId: integer("city_id").notNull().references(() => cities.id),
   userId: integer("user_id").notNull().references(() => users.id),
-  createdAt: text("created_at").notNull().default(sql`(datetime('now','localtime'))`),
+  createdAt: text("created_at").notNull().$defaultFn(dbNow),
 });
 
 /**
@@ -558,5 +562,5 @@ export const agentActivities = sqliteTable("agent_activities", {
   detail: text("detail"),
   // Copied from the run so the dashboard can scope without a join.
   cityId: integer("city_id").notNull().references(() => cities.id),
-  createdAt: text("created_at").notNull().default(sql`(datetime('now','localtime'))`),
+  createdAt: text("created_at").notNull().$defaultFn(dbNow),
 });

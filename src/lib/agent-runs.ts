@@ -9,6 +9,7 @@ import "server-only";
 import { db, schema as s } from "@/db";
 import { and, count, desc, eq, sql } from "drizzle-orm";
 import { AGENT_ACTIONS, AGENT_RUN_STATUSES } from "./taxonomy";
+import { msSince } from "./dates";
 
 // ---------------------------------------------------------------------------
 // V1 guardrails.
@@ -77,8 +78,7 @@ export async function loadOwnedRun(
     // agent API is the only writer, so the check belongs here rather than in a
     // database trigger.
     if (run.status !== "running") return { ok: false, reason: "terminal" };
-    const startedMs = Date.parse(run.startedAt.replace(" ", "T"));
-    if (Number.isFinite(startedMs) && Date.now() - startedMs > STALE_RUN_HOURS * 3600_000) {
+    if (msSince(run.startedAt) > STALE_RUN_HOURS * 3600_000) {
       return { ok: false, reason: "stale" };
     }
   }
@@ -171,15 +171,11 @@ export const MAX_RUNS_PER_DAY = 10;
 export async function runStartBlocked(
   agent: { userId: number }
 ): Promise<{ reason: "open_run" | "daily_cap"; openRunId?: number; count?: number } | null> {
-  // Ages are compared in JavaScript, not SQL. started_at is written by
-  // datetime('now','localtime'), so a cutoff built from toISOString() is UTC and
-  // silently wrong by the machine's offset - on a UTC-6 host every run looked six
-  // hours old the moment it was created, and this guard never fired. Parsing the
-  // stored string as local time is what loadOwnedRun already does.
-  const ageMs = (stamp: string) => {
-    const t = Date.parse(stamp.replace(" ", "T"));
-    return Number.isFinite(t) ? Date.now() - t : Infinity;
-  };
+  // Ages are compared in JavaScript, not SQL. started_at is an Albuquerque
+  // wall-clock string, so it is measured against localNow() via msSince —
+  // comparing it with Date.now() or a toISOString() cutoff is off by the UTC
+  // offset, which made fresh runs look hours old.
+  const ageMs = msSince;
 
   const openRuns = await db
     .select({ id: s.agentRuns.id, startedAt: s.agentRuns.startedAt })

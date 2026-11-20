@@ -9,6 +9,7 @@ import { and, eq, like } from "drizzle-orm";
 import { normalizePublicForm, isScreeningForm, SCREENING_SYMPTOMS } from "@/lib/taxonomy";
 import { formatPhone, phoneKey } from "@/lib/phone";
 import { screeningState } from "@/lib/screening-intake";
+import { dbNow } from "@/lib/dates";
 
 const clean = (fd: FormData, key: string, max: number) =>
   String(fd.get(key) ?? "").trim().slice(0, max);
@@ -92,10 +93,10 @@ async function submitScreening(fd: FormData, campaign: Campaign, token: string, 
 
   if (slot) {
     const [booked] = await writeAtomically([{
-      sql: `INSERT INTO screening_bookings (campaign_id, lead_id, slot_start, city_id, user_id)
-            SELECT ?, ?, ?, ?, ?
+      sql: `INSERT INTO screening_bookings (campaign_id, lead_id, slot_start, city_id, user_id, created_at)
+            SELECT ?, ?, ?, ?, ?, ?
             WHERE (SELECT count(*) FROM screening_bookings WHERE campaign_id = ? AND slot_start = ?) < ?`,
-      args: [campaign.id, lead.id, slot, own.cityId, own.userId, campaign.id, slot, Math.max(1, campaign.slotCapacity)],
+      args: [campaign.id, lead.id, slot, own.cityId, own.userId, dbNow(), campaign.id, slot, Math.max(1, campaign.slotCapacity)],
     }]);
     if (!booked) {
       await db.delete(s.leads).where(eq(s.leads.id, lead.id));

@@ -12,7 +12,7 @@ import {
   pendingEventsForReview, newEventDevelopments, unreconciledEvents,
 } from "@/lib/agent-event-review";
 import { STALE_RUN_HOURS } from "@/lib/agent-runs";
-import { fmtDate, fmtDateTime, todayISO } from "@/lib/dates";
+import { fmtDate, fmtDateTime, todayISO, msSince } from "@/lib/dates";
 
 export const metadata = { title: "AI Agent" };
 export const dynamic = "force-dynamic";
@@ -56,10 +56,10 @@ function SourceLinks({ sources }: { sources: { url: string; label?: string }[] }
   );
 }
 
-/** started_at is stored in local time, so it parses as local. */
+/** started_at is an Albuquerque wall-clock string; msSince measures it in ABQ time. */
 function ageHours(stamp: string): number {
-  const t = Date.parse(stamp.replace(" ", "T"));
-  return Number.isFinite(t) ? (Date.now() - t) / 3600000 : 0;
+  const ms = msSince(stamp);
+  return Number.isFinite(ms) ? ms / 3600000 : 0;
 }
 
 export default async function AgentPage({ searchParams }: { searchParams: Promise<SP> }) {

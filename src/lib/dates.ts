@@ -57,6 +57,25 @@ export function nowISO(): string {
   return toISODateTime(localNow());
 }
 
+/**
+ * Same moment in SQLite's datetime() format ("YYYY-MM-DD HH:MM:SS"), for the
+ * created_at-style columns whose existing rows use that shape. It replaces
+ * datetime('now','localtime') — which on Turso is UTC, not Albuquerque.
+ */
+export function dbNow(): string {
+  return nowISO().replace("T", " ");
+}
+
+/**
+ * Milliseconds since a stored local timestamp. Stored times are Albuquerque
+ * wall-clock strings, so they're compared with localNow() rather than
+ * Date.now() (the true instant), which would be off by the UTC offset.
+ */
+export function msSince(stamp: string): number {
+  const t = Date.parse(stamp.replace(" ", "T"));
+  return Number.isFinite(t) ? localNow().getTime() - t : Infinity;
+}
+
 // ===================== The reporting week =====================
 //
 // Weeks run FRIDAY → THURSDAY.
