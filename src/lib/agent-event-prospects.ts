@@ -410,7 +410,7 @@ export function mergeChangeLog(input: {
     const note = `${input.development.kind}: ${input.development.detail}`;
     if (!log.some((x) => x.note === note)) {
       log.push({
-        at: input.development.occurredAt ?? new Date().toISOString().slice(0, 10),
+        at: input.development.occurredAt ?? todayISO(),
         note,
         ...(input.development.sources?.[0]?.url ? { source: input.development.sources[0].url } : {}),
       });

@@ -9,7 +9,7 @@ import { OPEN_STAGES } from "@/lib/taxonomy";
 import { requireUser } from "@/lib/auth";
 import { activeCity, resolveScope, scopeConds, selectableUsers } from "@/lib/scope";
 import {
-  weekRangeOf, monthRangeOf, addDays, todayISO, fmtDateLong, fmtMonth, daysBetween,
+  weekRangeOf, monthRangeOf, addDays, todayISO, fmtDateLong, fmtMonth, daysBetween, localNow,
 } from "@/lib/dates";
 import type { SP } from "@/lib/lists";
 import { spStr } from "@/lib/lists";
@@ -56,7 +56,7 @@ function resolvePeriod(period: Period, offset: number, custom: { from: string; t
     // before; landing on a week that is a few hours old would show an empty
     // report and force a click backwards every single time. Offset +1 reaches
     // the in-progress week, which is what the Command Center shows.
-    const anchor = new Date();
+    const anchor = localNow();
     anchor.setDate(anchor.getDate() + (offset - 1) * 7);
     const prevAnchor = new Date(anchor);
     prevAnchor.setDate(prevAnchor.getDate() - 7);
@@ -64,7 +64,7 @@ function resolvePeriod(period: Period, offset: number, custom: { from: string; t
     const prev = weekRangeOf(prevAnchor);
     return { cur, prev, label: `Week of ${fmtDateLong(cur.from)}`, prevLabel: "last week", unit: "week" };
   }
-  const now = new Date();
+  const now = localNow();
   const anchor = new Date(now.getFullYear(), now.getMonth() + offset, 1);
   const cur = monthRangeOf(anchor);
   const prevAnchor = new Date(anchor.getFullYear(), anchor.getMonth() - 1, 1);

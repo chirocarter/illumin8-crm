@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { todayISO } from "@/lib/dates";
 import {
   listAccounts, listActivities, listAppointments, listContacts, listEvents,
   listLeads, listOpportunities, listTasks, type SP,
@@ -42,7 +43,7 @@ export async function GET(req: NextRequest) {
   }
 
   const rows = await builder(sp);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayISO();
   return new Response(toCSV(rows as Record<string, unknown>[]), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

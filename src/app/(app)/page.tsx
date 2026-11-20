@@ -8,7 +8,7 @@ import EventStatusPicker from "@/components/EventStatusPicker";
 import { metricValues, pulseCounts, spendFor, qs } from "@/lib/metrics";
 import { todaysFocus } from "@/lib/focus";
 import { ensureFollowUpTasks } from "@/lib/housekeeping";
-import { thisWeekRange, lastWeekRange, fmtDate, fmtDateTime, fmtMoney, todayISO, daysBetween } from "@/lib/dates";
+import { thisWeekRange, lastWeekRange, fmtDate, fmtDateTime, fmtMoney, todayISO, daysBetween, localNow } from "@/lib/dates";
 import { CONTACT_ACTIVITY_TYPES, IN_PERSON_ACTIVITY_TYPES, PARTNERSHIP_CONVO_OUTCOMES } from "@/lib/taxonomy";
 import { requireUser } from "@/lib/auth";
 import { completeFocusItem } from "@/app/actions";
@@ -86,7 +86,7 @@ export default async function CommandCenter({ searchParams }: { searchParams: Pr
     businesses_added: bucket(weekAccounts, () => true),
   };
 
-  const hour = new Date().getHours();
+  const hour = localNow().getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
   const deltaOf = (key: string) => metrics[key].value - prevMetrics[key].value;

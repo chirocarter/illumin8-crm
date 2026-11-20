@@ -16,12 +16,45 @@ export function toISODateTime(d: Date): string {
   return `${toISODate(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
+// ===================== The business clock =====================
+//
+// The app runs on Vercel, whose servers keep UTC. Reading "now" straight off
+// `new Date()` there puts the day boundary at 5 PM Mountain (6 PM in summer):
+// on a Thursday evening the server already believes it is Friday, so the
+// Fri–Thu week reads as closed hours early and evening work lands on tomorrow.
+//
+// Every "today" / "now" in the app goes through localNow(), which reads the
+// wall clock in Albuquerque regardless of where the code runs, so days roll
+// over at midnight Mountain time, DST included.
+
+/** IANA zone the business runs in. Days and weeks close at midnight here. */
+export const APP_TIME_ZONE = "America/Denver";
+
+const wallClock = new Intl.DateTimeFormat("en-US", {
+  timeZone: APP_TIME_ZONE,
+  year: "numeric", month: "2-digit", day: "2-digit",
+  hour: "2-digit", minute: "2-digit", second: "2-digit",
+  hourCycle: "h23",
+});
+
+/**
+ * The current Albuquerque wall-clock time, as a Date whose local getters
+ * (getDate, getDay, getHours…) return Mountain-time values on any machine.
+ * Use it for calendar math only — its getTime() is not the true instant, so
+ * keep using Date.now() for elapsed-time and expiry checks.
+ */
+export function localNow(): Date {
+  const p: Record<string, number> = {};
+  for (const { type, value } of wallClock.formatToParts(new Date())) p[type] = Number(value);
+  return new Date(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+}
+
 export function todayISO(): string {
-  return toISODate(new Date());
+  return toISODate(localNow());
 }
 
 export function nowISO(): string {
-  return toISODateTime(new Date());
+  return toISODateTime(localNow());
 }
 
 // ===================== The reporting week =====================
@@ -29,7 +62,7 @@ export function nowISO(): string {
 // Weeks run FRIDAY → THURSDAY.
 //
 // Leadership pulls the weekly performance report on Friday morning covering
-// the period that closed the night before, so the week is anchored on Friday
+// the period that closed at midnight Thursday (Mountain time — see localNow), so the week is anchored on Friday
 // rather than Monday. From inside a Mon–Sun head this reads as "last Friday
 // through this Thursday": on Mon Aug 10 the week is Fri Aug 7 – Thu Aug 13.
 //
@@ -49,13 +82,13 @@ export function weekdayIndex(d: Date): number {
 export const WEEK_DAY_LABELS = ["Fri", "Sat", "Sun", "Mon", "Tue", "Wed", "Thu"] as const;
 
 /** Friday opening the week containing `d`. */
-export function startOfWeek(d: Date = new Date()): Date {
+export function startOfWeek(d: Date = localNow()): Date {
   const out = new Date(d.getFullYear(), d.getMonth(), d.getDate());
   out.setDate(out.getDate() - weekdayIndex(out));
   return out;
 }
 
-export function endOfWeek(d: Date = new Date()): Date {
+export function endOfWeek(d: Date = localNow()): Date {
   const s = startOfWeek(d);
   s.setDate(s.getDate() + 6); // Thursday — ranges are inclusive on both ends
   return s;
@@ -73,7 +106,7 @@ export function thisWeekRange(): { from: string; to: string } {
  * Friday report covers.
  */
 export function lastWeekRange(): { from: string; to: string } {
-  const d = new Date();
+  const d = localNow();
   d.setDate(d.getDate() - 7);
   return weekRangeOf(d);
 }
