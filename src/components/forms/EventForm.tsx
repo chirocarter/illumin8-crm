@@ -1,5 +1,6 @@
 import { Card, Field, inputCls, selectCls, Btn } from "@/components/ui";
 import { EVENT_STATUSES, EVENT_TYPES } from "@/lib/taxonomy";
+import { StartEndFields } from "@/components/DateTimeField";
 import { db, schema as s } from "@/db";
 import { eq } from "drizzle-orm";
 import { cityWhere } from "@/lib/scope";
@@ -47,13 +48,10 @@ export default async function EventForm({ action, event, defaults }: {
               {EVENT_STATUSES.map((v) => <option key={v}>{v}</option>)}
             </select>
           </Field>
-          <Field label="Starts">
-            <input name="startsAt" type="datetime-local"
-              defaultValue={e?.startsAt?.slice(0, 16) ?? defaults?.startsAt ?? ""} className={inputCls} />
-          </Field>
-          <Field label="Ends" hint="Optional — set it for meetings and anything with a fixed finish">
-            <input name="endsAt" type="datetime-local" defaultValue={e?.endsAt?.slice(0, 16) ?? ""} className={inputCls} />
-          </Field>
+          <StartEndFields startName="startsAt" endName="endsAt"
+            defaultStart={e?.startsAt?.slice(0, 16) ?? defaults?.startsAt ?? ""}
+            defaultEnd={e?.endsAt?.slice(0, 16) ?? ""}
+            endHint="Optional — set it for meetings and anything with a fixed finish" />
           <Field label="Where (venue / address)">
             <input name="locationText" defaultValue={e?.locationText ?? ""} className={inputCls} />
           </Field>

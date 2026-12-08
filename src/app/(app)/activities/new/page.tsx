@@ -40,7 +40,7 @@ export default async function LogActivityPage({ searchParams }: { searchParams: 
       opportunities={opportunities.map((o) => ({ id: o.id, name: o.name, accountId: o.accountId }))}
       events={events.map((e) => ({
         id: e.id, name: e.name, status: e.status,
-        accountId: e.accountId, startsAt: e.startsAt, type: e.type,
+        accountId: e.accountId, startsAt: e.startsAt, type: e.type, expectedAttendees: e.expectedAttendees,
       }))}
       campaigns={campaigns.map((c) => ({ id: c.id, name: c.name }))}
       locations={locations.map((l) => ({ id: l.id, name: l.name }))}
