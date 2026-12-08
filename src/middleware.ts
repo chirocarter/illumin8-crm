@@ -41,6 +41,9 @@ export async function middleware(req: NextRequest) {
     // make these routes public: every /api/agent handler must call
     // authenticateAgent(), which is their only protection.
     pathname.startsWith("/api/agent") ||
+    // Private calendar feeds for Google Calendar. Same deal: no cookie, so the
+    // signed key in the path (verifyFeedKey) is the route's only protection.
+    pathname.startsWith("/api/calendar-feed/") ||
     pathname === "/favicon.ico" ||
     pathname === "/manifest.webmanifest"
   ) {

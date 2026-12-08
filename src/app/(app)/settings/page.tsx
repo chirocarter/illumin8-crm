@@ -1,6 +1,8 @@
 import { PageHeader, Card, CardHeader, Field, inputCls, selectCls, Btn, BtnLink, Badge } from "@/components/ui";
 import { addCity, addLocation, addTag, addUser, deleteTag, deleteUser, saveGoals, setHourlyRate, setUserCity, setUserRole, switchCity, toggleLocation, updateProfile } from "@/app/actions";
+import { headers } from "next/headers";
 import { db } from "@/db";
+import { feedPath } from "@/lib/calendar-feed";
 import { requireUser } from "@/lib/auth";
 import { activeCity, allCities } from "@/lib/scope";
 import {
@@ -34,6 +36,14 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     allCities(),
     activeCity(),
   ]);
+  // Private Google Calendar feed links — shown only to their owner.
+  const h = await headers();
+  const host = h.get("host") ?? "localhost:3000";
+  const proto = host.startsWith("localhost") || host.startsWith("127.") ? "http" : "https";
+  const feeds = [
+    { label: "Events & meetings", hint: "Booked events, meetings, time off and new-patient appointments", url: `${proto}://${host}${feedPath(user.id, "calendar")}` },
+    { label: "Follow-ups", hint: "Open tasks by due date, with phone, contact and last note", url: `${proto}://${host}${feedPath(user.id, "followups")}` },
+  ];
   const cityName = (id: number | null) => cities.find((c) => c.id === id)?.name ?? "—";
 
   const error = spStr(sp, "error");
@@ -50,6 +60,28 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       <PageHeader title="Settings" actions={<BtnLink variant="outline" href="/settings/import">CSV Import</BtnLink>} />
       {spStr(sp, "saved") && <p className="mb-4 rounded-xl bg-good-soft px-4 py-2.5 text-sm font-medium text-good">Saved.</p>}
       {error && ERROR_TEXT[error] && <p className="mb-4 rounded-xl bg-bad-soft px-4 py-2.5 text-sm font-medium text-bad">{ERROR_TEXT[error]}</p>}
+
+      {/* Google Calendar subscription — one-way copy of the CRM calendar. */}
+      <Card className="mb-5">
+        <CardHeader title="Google Calendar" action={
+          <span className="hidden text-xs text-faint sm:inline">Private links — don't share them</span>
+        } />
+        <div className="px-5 pb-5">
+          <p className="text-sm text-soft">
+            In Google Calendar, choose <span className="font-semibold text-ink">Other calendars → + → From URL</span> and
+            paste a link. The CRM stays the source of truth: changes made here show up in Google
+            within a few hours (Google sets the refresh pace). Edits made in Google don't come back.
+          </p>
+          <div className="mt-3.5 space-y-3">
+            {feeds.map((f) => (
+              <Field key={f.label} label={f.label}>
+                <input readOnly value={f.url} className={`${inputCls} font-mono text-xs`} aria-describedby={`feed-${f.label}`} />
+                <span id={`feed-${f.label}`} className="mt-1 block text-xs text-faint">{f.hint}</span>
+              </Field>
+            ))}
+          </div>
+        </div>
+      </Card>
 
       {/* Active city — the market every list, picker and search is pinned to. */}
       <Card className="mb-5">
