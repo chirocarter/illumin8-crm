@@ -20,11 +20,17 @@ const SECRET = process.env.SESSION_SECRET ?? "illumin8-dev-secret-change-me";
 
 export const FEED_KINDS = ["calendar", "followups"] as const;
 export type FeedKind = (typeof FEED_KINDS)[number];
+/**
+ * Every kind of private link signed by this module. "digest" is the CRM digest
+ * (crm-digest.ts) — a separate route, but the same signing scheme, and a key
+ * minted for one kind never opens another.
+ */
+export type LinkKind = FeedKind | "digest";
 
 /** Bump to revoke every link at once (everyone re-copies from Settings). */
 const TOKEN_VERSION = "v1";
 
-function sig(userId: number, kind: FeedKind, secret: string): string {
+function sig(userId: number, kind: LinkKind, secret: string): string {
   return createHmac("sha256", secret)
     .update(`calendar-feed:${TOKEN_VERSION}:${kind}:${userId}`)
     .digest("base64url")
@@ -32,12 +38,12 @@ function sig(userId: number, kind: FeedKind, secret: string): string {
 }
 
 /** The URL key for one person's feed: `<userId>-<signature>`. */
-export function feedKey(userId: number, kind: FeedKind, secret = SECRET): string {
+export function feedKey(userId: number, kind: LinkKind, secret = SECRET): string {
   return `${userId}-${sig(userId, kind, secret)}`;
 }
 
 /** The user id a key belongs to, or null if it is malformed or forged. */
-export function verifyFeedKey(key: string, kind: FeedKind, secret = SECRET): number | null {
+export function verifyFeedKey(key: string, kind: LinkKind, secret = SECRET): number | null {
   const m = /^(\d+)-([A-Za-z0-9_-]{32})(?:\.ics)?$/.exec(key);
   if (!m) return null;
   const userId = Number(m[1]);

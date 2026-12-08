@@ -44,6 +44,7 @@ export async function middleware(req: NextRequest) {
     // Private calendar feeds for Google Calendar. Same deal: no cookie, so the
     // signed key in the path (verifyFeedKey) is the route's only protection.
     pathname.startsWith("/api/calendar-feed/") ||
+    pathname.startsWith("/api/crm-digest/") || // same signed-key protection (verifyFeedKey)
     pathname === "/favicon.ico" ||
     pathname === "/manifest.webmanifest"
   ) {

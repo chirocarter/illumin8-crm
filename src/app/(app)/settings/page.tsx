@@ -2,7 +2,7 @@ import { PageHeader, Card, CardHeader, Field, inputCls, selectCls, Btn, BtnLink,
 import { addCity, addLocation, addTag, addUser, deleteTag, deleteUser, saveGoals, setHourlyRate, setUserCity, setUserRole, switchCity, toggleLocation, updateProfile } from "@/app/actions";
 import { headers } from "next/headers";
 import { db } from "@/db";
-import { feedPath } from "@/lib/calendar-feed";
+import { feedKey, feedPath } from "@/lib/calendar-feed";
 import { requireUser } from "@/lib/auth";
 import { activeCity, allCities } from "@/lib/scope";
 import {
@@ -43,6 +43,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const feeds = [
     { label: "Events & meetings", hint: "Booked events, meetings, time off and new-patient appointments", url: `${proto}://${host}${feedPath(user.id, "calendar")}` },
     { label: "Follow-ups", hint: "Open tasks by due date, with phone, contact and last note", url: `${proto}://${host}${feedPath(user.id, "followups")}` },
+    { label: "CRM digest (for your AI assistant, not Google)", hint: "Read-only text summary: contact history, attempts, best channel, this week's touchpoints", url: `${proto}://${host}/api/crm-digest/${feedKey(user.id, "digest")}` },
   ];
   const cityName = (id: number | null) => cities.find((c) => c.id === id)?.name ?? "—";
 
