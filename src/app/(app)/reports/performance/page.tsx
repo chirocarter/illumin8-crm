@@ -238,7 +238,42 @@ export default async function PerformanceReport({ searchParams }: { searchParams
       {items.length === 0 ? (
         <p className="px-5 pb-5 pt-1 text-sm text-faint">None this {unit}.</p>
       ) : (
-        <div className="overflow-x-auto">
+        <>
+        {/* Phones: one card per item. The table is too wide for a phone and
+            would scroll the attendance numbers out of view. Paper keeps the table. */}
+        <ul className="divide-y divide-hairline border-t border-hairline sm:hidden print:hidden">
+          {items.map((e) => (
+            <li key={e.id} className="px-5 py-3">
+              <RecordLink href={`/events/${e.id}`}>{e.name}</RecordLink>
+              <p className="mt-0.5 text-xs text-soft">{e.business ?? "No business"} · {e.type}</p>
+              <p className="mt-0.5 text-xs text-faint">
+                {done ? "" : `Booked ${e.bookedAt ? fmtDate(e.bookedAt) : "—"} · Happens `}
+                {e.startsAt ? fmtDate(e.startsAt) : "No date"}{done ? "" : ` · ${e.status}`}
+              </p>
+              <div className={`mt-2 grid gap-2 text-center ${done ? "grid-cols-3" : "grid-cols-1 max-w-[7rem]"}`}>
+                <div className="rounded-lg bg-canvas px-2 py-1.5">
+                  <p className="text-[0.65rem] uppercase tracking-wider text-faint">Expected</p>
+                  <p className="text-sm font-semibold">{e.expectedAttendees}</p>
+                </div>
+                {done && <>
+                  <div className="rounded-lg bg-canvas px-2 py-1.5">
+                    <p className="text-[0.65rem] uppercase tracking-wider text-faint">Actual</p>
+                    <p className="text-sm font-semibold">{e.actualAttendees}</p>
+                  </div>
+                  <Link href={`/appointments${qs({ eventId: e.id })}`} className="rounded-lg bg-canvas px-2 py-1.5">
+                    <p className="text-[0.65rem] uppercase tracking-wider text-faint">Patients</p>
+                    <p className="text-sm font-semibold">{e.patientsBooked}</p>
+                  </Link>
+                </>}
+              </div>
+            </li>
+          ))}
+          <li className="px-5 py-3 text-xs font-medium text-soft">
+            Total expected {items.reduce((n, e) => n + e.expectedAttendees, 0)}
+            {done && ` · actual ${items.reduce((n, e) => n + e.actualAttendees, 0)} · patients ${items.reduce((n, e) => n + e.patientsBooked, 0)}`}
+          </li>
+        </ul>
+        <div className="hidden overflow-x-auto sm:block print:block">
           <table className="tbl">
             <thead><tr>
               {!done && <th>Booked on</th>}
@@ -280,6 +315,7 @@ export default async function PerformanceReport({ searchParams }: { searchParams
             </tbody>
           </table>
         </div>
+        </>
       )}
     </Card>
   );
