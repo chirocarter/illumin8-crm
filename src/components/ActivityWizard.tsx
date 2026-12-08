@@ -19,6 +19,7 @@ import {
 } from "@/lib/taxonomy";
 import { addDays, fmtDate, nowISO, todayISO } from "@/lib/dates";
 import { Icon } from "./icons";
+import { DateTimeField, EndTimeField } from "./DateTimeField";
 
 // Businesses and leads carry their current standing so the wizard can show
 // what it is today before offering to change it.
@@ -32,6 +33,7 @@ type SlimOpp = { id: number; name: string; accountId: number | null };
 type SlimEvent = {
   id: number; name: string; status: string;
   accountId: number | null; startsAt: string | null; type: string;
+  expectedAttendees?: number;
 };
 
 type Prefill = Partial<{
@@ -342,6 +344,10 @@ export default function ActivityWizard({ accounts, contacts, leads, opportunitie
     if (campaignId) fd.set("campaignId", String(campaignId));
     if (projectId) fd.set("projectId", String(projectId));
 
+    // Booking something already on file: just update its headcount.
+    if (flow === "touch" && bookedEvent && eventId && evExpected.trim() !== "") {
+      fd.set("bookedEventExpected", evExpected.trim());
+    }
     // Booked-event details (touch flow) → server creates the Event
     if (flow === "touch" && bookedEvent && !eventId) {
       fd.set("newEventType", evType);
@@ -717,11 +723,18 @@ export default function ActivityWizard({ accounts, contacts, leads, opportunitie
                   go("appointment");
                   return;
                 }
-                // Anything you booked needs a date so it lands on the calendar.
-                if (BOOKING_OUTCOMES.includes(o) && !eventId) {
-                  setEvType(o === "Booked Meeting"
-                    ? "Meeting"
-                    : (type && EVENT_TYPE_FROM_ACTIVITY[type]) || "Lunch and Learn");
+                // Anything you booked needs a date so it lands on the calendar,
+                // and a headcount so the report can show expected attendance.
+                // Booking one that's already on file only asks the headcount.
+                if (BOOKING_OUTCOMES.includes(o)) {
+                  if (eventId) {
+                    const known = events.find((e) => e.id === eventId)?.expectedAttendees;
+                    if (evExpected === "" && known) setEvExpected(String(known));
+                  } else {
+                    setEvType(o === "Booked Meeting"
+                      ? "Meeting"
+                      : (type && EVENT_TYPE_FROM_ACTIVITY[type]) || "Lunch and Learn");
+                  }
                   go("event");
                 } else {
                   go(orStanding("followup"));
@@ -738,57 +751,85 @@ export default function ActivityWizard({ accounts, contacts, leads, opportunitie
 
       {phase === "event" && (
         <Screen
-          title={isMeetingBooking ? "When is the meeting?" : "Tell me about the event"}
-          sub={isMeetingBooking ? "It'll show on your calendar" : "You booked it — let's capture the details"}>
-          <label className="block">
-            <span className={fieldLabel}>{isMeetingBooking ? "Meeting type" : "Event type"}</span>
-            <select value={evType} onChange={(e) => setEvType(e.target.value)} className={inputBox}>
-              {EVENT_TYPES.map((t) => <option key={t}>{t}</option>)}
-            </select>
-          </label>
-          <label className="block">
-            <span className={fieldLabel}>Starts</span>
-            <input type="datetime-local" autoFocus value={evStartsAt}
-              onChange={(e) => setEvStartsAt(e.target.value)} className={inputBox} />
-            <span className="mt-1 block text-xs text-faint">Leave blank if the date isn&apos;t locked yet — it&apos;ll be marked Date Pending.</span>
-          </label>
-          <label className="block">
-            <span className={fieldLabel}>Ends (optional)</span>
-            <input type="datetime-local" value={evEndsAt}
-              onChange={(e) => setEvEndsAt(e.target.value)} className={inputBox} />
-          </label>
-          {/* Attendee counts only make sense for outreach events, not a meeting. */}
-          {!isMeetingBooking && (
+          title={eventId
+            ? "How many people do you expect?"
+            : isMeetingBooking ? "When is the meeting?" : "Tell me about the event"}
+          sub={eventId
+            ? `For ${events.find((e) => e.id === eventId)?.name ?? "this event"}`
+            : isMeetingBooking ? "It'll show on your calendar" : "You booked it — let's capture the details"}>
+          {!eventId && (
             <label className="block">
-              <span className={fieldLabel}>Expected attendees</span>
-              <input type="number" min="0" inputMode="numeric" value={evExpected}
-                onChange={(e) => setEvExpected(e.target.value)} placeholder="e.g. 25" className={inputBox} />
+              <span className={fieldLabel}>{isMeetingBooking ? "Meeting type" : "Event type"}</span>
+              <select value={evType} onChange={(e) => setEvType(e.target.value)} className={inputBox}>
+                {EVENT_TYPES.map((t) => <option key={t}>{t}</option>)}
+              </select>
             </label>
           )}
+          {/* Asked on every booking, meetings included: the weekly report
+              lists expected attendance for everything booked. */}
           <label className="block">
-            <span className={fieldLabel}>Illumin8 location (optional)</span>
-            <select value={evLocationId} onChange={(e) => setEvLocationId(e.target.value)} className={inputBox}>
-              <option value="">—</option>
-              {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-            </select>
+            <span className={fieldLabel}>
+              {eventId ? "Expected attendance"
+                : isMeetingBooking ? "How many people will be in the meeting?" : "How many people do you expect?"}
+            </span>
+            <input type="number" min="0" inputMode="numeric" value={evExpected} autoFocus={!!eventId}
+              onChange={(e) => setEvExpected(e.target.value)} placeholder={isMeetingBooking ? "e.g. 3" : "e.g. 25"}
+              className={inputBox} />
+            <span className="mt-1 block text-xs text-faint">Your best guess is fine — you can change it later.</span>
           </label>
-          <label className="block">
-            <span className={fieldLabel}>Event name (optional)</span>
-            <input value={evName} onChange={(e) => setEvName(e.target.value)}
-              placeholder={`${evType}${accountName ? ` — ${accountName}` : ""}`} className={inputBox} />
-          </label>
-          <button className={continueBtn} onClick={() => go(orStanding("followup"))}>Continue</button>
+          {!eventId && (
+            <>
+              <div>
+                <span className={fieldLabel}>When does it start?</span>
+                <DateTimeField value={evStartsAt} inputClassName="!py-3 !text-[0.95rem]"
+                  emptyLabel="No date yet — it'll be marked Date Pending"
+                  onChange={(v) => {
+                    // Keep a set end the same length when the start moves.
+                    if (evStartsAt.length >= 16 && evEndsAt.slice(0, 10) === evStartsAt.slice(0, 10) && v.length >= 16) {
+                      const mins = (s: string) => Number(s.slice(11, 13)) * 60 + Number(s.slice(14, 16));
+                      const end = mins(v) + mins(evEndsAt) - mins(evStartsAt);
+                      setEvEndsAt(end < 24 * 60
+                        ? `${v.slice(0, 10)}T${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`
+                        : "");
+                    } else if (!v) {
+                      setEvEndsAt("");
+                    }
+                    setEvStartsAt(v);
+                  }} />
+              </div>
+              <div>
+                <span className={fieldLabel}>Ends (optional)</span>
+                <EndTimeField value={evEndsAt} onChange={setEvEndsAt} start={evStartsAt}
+                  inputClassName="!py-3 !text-[0.95rem]" />
+              </div>
+              <label className="block">
+                <span className={fieldLabel}>Illumin8 location (optional)</span>
+                <select value={evLocationId} onChange={(e) => setEvLocationId(e.target.value)} className={inputBox}>
+                  <option value="">—</option>
+                  {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                </select>
+              </label>
+              <label className="block">
+                <span className={fieldLabel}>Event name (optional)</span>
+                <input value={evName} onChange={(e) => setEvName(e.target.value)}
+                  placeholder={`${evType}${accountName ? ` — ${accountName}` : ""}`} className={inputBox} />
+              </label>
+            </>
+          )}
+          <button className={continueBtn} disabled={evExpected.trim() === ""}
+            onClick={() => go(orStanding("followup"))}>
+            {evExpected.trim() === "" ? "Enter how many people you expect" : "Continue"}
+          </button>
         </Screen>
       )}
 
       {phase === "appointment" && (
         <Screen title="New patient appointment"
           sub={`${contactName ?? "This person"} booked — capture it so the patient is attributed`}>
-          <label className="block">
+          <div>
             <span className={fieldLabel}>When is the appointment?</span>
-            <input type="datetime-local" autoFocus value={apptDate}
-              onChange={(e) => setApptDate(e.target.value)} className={inputBox} />
-          </label>
+            <DateTimeField value={apptDate} onChange={setApptDate} inputClassName="!py-3 !text-[0.95rem]" />
+          </div>
           <label className="block">
             <span className={fieldLabel}>Which office?</span>
             <select value={apptLocationId} onChange={(e) => setApptLocationId(e.target.value)} className={inputBox}>
@@ -919,10 +960,10 @@ export default function ActivityWizard({ accounts, contacts, leads, opportunitie
             </label>
             {draftBooked && (
               <div className="space-y-2.5 rounded-xl bg-canvas p-3">
-                <label className="block">
+                <div>
                   <span className={fieldLabel}>Appointment date &amp; time</span>
-                  <input type="datetime-local" value={draftApptDate} onChange={(e) => setDraftApptDate(e.target.value)} className={inputBox} />
-                </label>
+                  <DateTimeField value={draftApptDate} onChange={setDraftApptDate} />
+                </div>
                 <label className="block">
                   <span className={fieldLabel}>Location</span>
                   <select value={draftLocationId} onChange={(e) => setDraftLocationId(e.target.value)} className={inputBox}>
@@ -1118,11 +1159,11 @@ export default function ActivityWizard({ accounts, contacts, leads, opportunitie
         <Screen title="Anything to note?" sub="Optional — then save">
           <textarea autoFocus value={notes} onChange={(e) => setNotes(e.target.value)} rows={4}
             placeholder={flow === "results" ? "How did it go? What to follow up on…" : "What happened?"} className={inputBox} />
-          <label className="block">
+          <div>
             <span className={fieldLabel}>When</span>
-            <input type="datetime-local" value={occurredAt} onChange={(e) => setOccurredAt(e.target.value)}
-              className={inputBox} />
-          </label>
+            <DateTimeField value={occurredAt} direction="past" inputClassName="!py-3 !text-[0.95rem]"
+              onChange={(v) => setOccurredAt(v || nowISO().slice(0, 16))} />
+          </div>
 
           {(flow === "touch" || flow === "note") && (
             <>

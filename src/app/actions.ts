@@ -252,6 +252,14 @@ export async function logActivity(fd: FormData) {
     eventId = event.id;
   }
 
+  // Booking something already on file (logged from its page): the wizard asks
+  // the headcount on every booking, so store it on that event.
+  const bookedEventExpected = num(fd, "bookedEventExpected");
+  if (eventId && !newEventType && bookedEventExpected !== null) {
+    await assertOwned(s.events, eventId);
+    await db.update(s.events).set({ expectedAttendees: bookedEventExpected }).where(eq(s.events.id, eventId));
+  }
+
   // ---- Closing out something that was already scheduled ----
   //
   // One real-world meeting or event is exactly ONE row. Reporting on it updates

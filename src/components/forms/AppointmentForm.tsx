@@ -1,5 +1,6 @@
 import { Card, Field, inputCls, selectCls, Btn } from "@/components/ui";
 import { APPOINTMENT_STATUSES, LEAD_SOURCES } from "@/lib/taxonomy";
+import { DateTimeField } from "@/components/DateTimeField";
 import { db, schema as s } from "@/db";
 import { eq } from "drizzle-orm";
 import { cityWhere } from "@/lib/scope";
@@ -46,9 +47,10 @@ export default async function AppointmentForm({ action, appointment, defaults }:
           <Field label="Person name (as displayed)" className="md:col-span-2" hint="Auto-filled from the lead if left blank">
             <input name="personName" defaultValue={a?.personName ?? (leadName ? `${leadName.firstName} ${leadName.lastName}` : "")} className={inputCls} />
           </Field>
-          <Field label="Appointment date & time">
-            <input name="scheduledAt" type="datetime-local" defaultValue={a?.scheduledAt?.slice(0, 16) ?? ""} className={inputCls} />
-          </Field>
+          <div>
+            <span className="mb-1.5 block text-[0.8rem] font-medium text-soft">Appointment date &amp; time</span>
+            <DateTimeField name="scheduledAt" defaultValue={a?.scheduledAt?.slice(0, 16) ?? ""} />
+          </div>
           <Field label="Status">
             <select name="status" defaultValue={a?.status ?? "Booked"} className={selectCls}>
               {APPOINTMENT_STATUSES.map((v) => <option key={v}>{v}</option>)}
