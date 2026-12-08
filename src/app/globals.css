@@ -331,6 +331,8 @@ body {
 
   table { break-inside: auto; width: 100%; }
   tr, .print-keep { break-inside: avoid; }
+  /* Itemised lists can run past a page; let the card split between rows. */
+  .rounded-card.print-flow { break-inside: auto; }
   .tbl th {
     font-size: 0.62rem;
     padding: 0.3rem 0.7rem;

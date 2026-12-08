@@ -1,15 +1,16 @@
 import Link from "next/link";
 import { db, schema as s } from "@/db";
 import { and, count, eq, gte, inArray, lt, sql, sum } from "drizzle-orm";
-import { PageHeader, Card, CardHeader, DrillNumber, pillSm } from "@/components/ui";
+import { PageHeader, Card, CardHeader, DrillNumber, RecordLink, pillSm } from "@/components/ui";
 import PrintButton from "@/components/PrintButton";
 import ScopeToggle from "@/components/ScopeToggle";
 import { metricValues, qs } from "@/lib/metrics";
+import { itemsAttended, itemsBooked, type WeekItem } from "@/lib/week-items";
 import { OPEN_STAGES } from "@/lib/taxonomy";
 import { requireUser } from "@/lib/auth";
 import { activeCity, resolveScope, scopeConds, selectableUsers } from "@/lib/scope";
 import {
-  weekRangeOf, monthRangeOf, addDays, todayISO, fmtDateLong, fmtMonth, daysBetween, localNow,
+  weekRangeOf, monthRangeOf, addDays, todayISO, fmtDate, fmtDateLong, fmtMonth, daysBetween, localNow,
 } from "@/lib/dates";
 import type { SP } from "@/lib/lists";
 import { spStr } from "@/lib/lists";
@@ -142,7 +143,7 @@ export default async function PerformanceReport({ searchParams }: { searchParams
     .groupBy(s.appointments.locationId, s.locations.name);
 
   const staleCutoff = addDays(todayISO(), -14);
-  const [m, mPrev, mMtd, openOpps, staleOpps, goals] = await Promise.all([
+  const [m, mPrev, mMtd, openOpps, staleOpps, goals, attended, booked] = await Promise.all([
     metricValues(cur.from, cur.to, scope, link),
     metricValues(prev.from, prev.to, scope, link),
     showMtd ? metricValues(mtdFrom, mtdTo, scope, link) : Promise.resolve(null),
@@ -150,6 +151,8 @@ export default async function PerformanceReport({ searchParams }: { searchParams
     db.select({ c: count() }).from(s.opportunities)
       .where(and(inArray(s.opportunities.stage, [...OPEN_STAGES]), lt(s.opportunities.stageChangedAt, staleCutoff), ...inScope)),
     db.query.reportGoals.findMany({ orderBy: (g, { asc }) => [asc(g.sortOrder)] }),
+    itemsAttended(cur.from, cur.to, scope),
+    itemsBooked(cur.from, cur.to, scope),
   ]);
 
   const delta = (key: string) => m[key].value - mPrev[key].value;
@@ -223,6 +226,61 @@ export default async function PerformanceReport({ searchParams }: { searchParams
           </tbody>
         </table>
       </div>
+    </Card>
+  );
+
+  // One row per meeting or event. Shared by both sections so the columns line
+  // up on paper; "attended" adds what actually happened.
+  const itemTable = (title: string, hint: string, items: WeekItem[], done: boolean) => (
+    <Card className="mt-5 print-flow">
+      <CardHeader title={`${title} (${items.length})`} action={
+        <span className="hidden text-xs text-faint sm:inline print:inline">{hint}</span>} />
+      {items.length === 0 ? (
+        <p className="px-5 pb-5 pt-1 text-sm text-faint">None this {unit}.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="tbl">
+            <thead><tr>
+              {!done && <th>Booked on</th>}
+              <th>{done ? "Date" : "Takes place"}</th>
+              <th>Meeting / event</th>
+              <th>Business</th>
+              <th>Type</th>
+              <th className="text-right">Expected</th>
+              {done ? <>
+                <th className="text-right">Actual</th>
+                <th className="text-right">Patients booked</th>
+              </> : <th>Status</th>}
+            </tr></thead>
+            <tbody>
+              {items.map((e) => (
+                <tr key={e.id}>
+                  {!done && <td className="whitespace-nowrap text-soft">{e.bookedAt ? fmtDate(e.bookedAt) : "—"}</td>}
+                  <td className="whitespace-nowrap text-soft">{e.startsAt ? fmtDate(e.startsAt) : "No date"}</td>
+                  <td><RecordLink href={`/events/${e.id}`}>{e.name}</RecordLink></td>
+                  <td className="text-soft">{e.business ?? "—"}</td>
+                  <td className="text-soft">{e.type}</td>
+                  <td className="text-right">{e.expectedAttendees}</td>
+                  {done ? <>
+                    <td className="text-right">{e.actualAttendees}</td>
+                    <td className="text-right">
+                      <DrillNumber value={e.patientsBooked} href={`/appointments${qs({ eventId: e.id })}`} />
+                    </td>
+                  </> : <td className="text-soft">{e.status}</td>}
+                </tr>
+              ))}
+              <tr>
+                <td className="font-medium" colSpan={done ? 4 : 5}>Total</td>
+                <td className="text-right font-medium">{items.reduce((n, e) => n + e.expectedAttendees, 0)}</td>
+                {done ? <>
+                  <td className="text-right font-medium">{items.reduce((n, e) => n + e.actualAttendees, 0)}</td>
+                  <td className="text-right font-medium">{items.reduce((n, e) => n + e.patientsBooked, 0)}</td>
+                </> : <td />}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
     </Card>
   );
 
@@ -495,6 +553,11 @@ export default async function PerformanceReport({ searchParams }: { searchParams
         </Card>
       </div>
 
+      {/* The itemised lists behind the meeting and event counts above, so the
+          PDF says which ones moved this period. Definitions in week-items.ts. */}
+      {itemTable("Items Attended", `Completed, dated this ${unit}`, attended, true)}
+      {itemTable("Items Booked", `Booked this ${unit}`, booked, false)}
+
       {/* Goal pace */}
       <Card className="mt-5 print-keep">
         <CardHeader title={`Goal Pace${paceLabel}`} />
@@ -534,6 +597,9 @@ export default async function PerformanceReport({ searchParams }: { searchParams
         Meetings Attended and Events Held lines below count the same work from the calendar and are not added on top.
         Definitions match the Command Center and weekly reports — one source of truth. “Booked” counts appointments created in
         the period; “charged” and “collected” sum their amounts. Goal targets are the weekly goals from Settings, scaled to the period length.
+        “Items Attended” lists meetings and events marked Completed or Follow-Up Needed whose date falls in the period;
+        “Items Booked” lists those first booked in the period, whatever date they happen. Internal meetings and time off are
+        left out. Patients booked counts appointments linked to that meeting or event, including ones booked after it.
         {period === "custom"
           ? ` This is a custom ${curDays}-day range compared with the ${curDays} days immediately before it.`
           : " Weeks run Friday through Thursday."}
