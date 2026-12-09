@@ -24,7 +24,8 @@ import { DateTimeField, EndTimeField } from "./DateTimeField";
 // Businesses and leads carry their current standing so the wizard can show
 // what it is today before offering to change it.
 type Slim = { id: number; name: string };
-type SlimAccount = Slim & { status: string; relationship: string };
+// phone is the business's main line, shown faintly in the search list.
+type SlimAccount = Slim & { status: string; relationship: string; phone?: string | null };
 type SlimContact = { id: number; name: string; accountId: number | null; title: string | null };
 type SlimLead = { id: number; name: string; phone: string | null; apptStatus: string; interest: string };
 type SlimOpp = { id: number; name: string; accountId: number | null };
@@ -531,6 +532,9 @@ export default function ActivityWizard({ accounts, contacts, leads, opportunitie
                       go(afterBusiness(a.id));
                     }}>
                     {a.name}
+                    {a.phone && (
+                      <span className="ml-2 text-xs font-normal text-faint">{a.phone}</span>
+                    )}
                   </button>
                 ))}
                 {matches.length > 50 && (
