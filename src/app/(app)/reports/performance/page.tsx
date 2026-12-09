@@ -10,7 +10,7 @@ import { OPEN_STAGES } from "@/lib/taxonomy";
 import { requireUser } from "@/lib/auth";
 import { activeCity, resolveScope, scopeConds, selectableUsers } from "@/lib/scope";
 import {
-  weekRangeOf, monthRangeOf, addDays, todayISO, fmtDate, fmtDateLong, fmtMonth, daysBetween, localNow,
+  weekRangeOf, monthRangeOf, addDays, todayISO, fmtDate, fmtDateLong, fmtMonth, daysBetween, localNow, fmtHours,
 } from "@/lib/dates";
 import type { SP } from "@/lib/lists";
 import { spStr } from "@/lib/lists";
@@ -229,6 +229,17 @@ export default async function PerformanceReport({ searchParams }: { searchParams
     </Card>
   );
 
+  // Hours booked across a list. Items with only a start time have no hours and
+  // are skipped, never counted as zero; the note says how many were skipped.
+  const hoursTotal = (items: WeekItem[]) => {
+    const timed = items.filter((e) => e.bookedMinutes !== null);
+    return timed.length ? timed.reduce((n, e) => n + e.bookedMinutes!, 0) : null;
+  };
+  const noEndNote = (items: WeekItem[]) => {
+    const n = items.filter((e) => e.bookedMinutes === null).length;
+    return n === 0 ? "" : ` (${n} with no end time not counted)`;
+  };
+
   // One row per meeting or event. Shared by both sections so the columns line
   // up on paper; "attended" adds what actually happened.
   const itemTable = (title: string, hint: string, items: WeekItem[], done: boolean) => (
@@ -250,7 +261,11 @@ export default async function PerformanceReport({ searchParams }: { searchParams
                 {done ? "" : `Booked ${e.bookedAt ? fmtDate(e.bookedAt) : "—"} · Happens `}
                 {e.startsAt ? fmtDate(e.startsAt) : "No date"}{done ? "" : ` · ${e.status}`}
               </p>
-              <div className={`mt-2 grid gap-2 text-center ${done ? "grid-cols-3" : "grid-cols-1 max-w-[7rem]"}`}>
+              <div className={`mt-2 grid gap-2 text-center ${done ? "grid-cols-4" : "grid-cols-2 max-w-[14rem]"}`}>
+                <div className="rounded-lg bg-canvas px-2 py-1.5">
+                  <p className="text-[0.65rem] uppercase tracking-wider text-faint">Hours</p>
+                  <p className="text-sm font-semibold">{fmtHours(e.bookedMinutes)}</p>
+                </div>
                 <div className="rounded-lg bg-canvas px-2 py-1.5">
                   <p className="text-[0.65rem] uppercase tracking-wider text-faint">Expected</p>
                   <p className="text-sm font-semibold">{e.expectedAttendees}</p>
@@ -269,7 +284,8 @@ export default async function PerformanceReport({ searchParams }: { searchParams
             </li>
           ))}
           <li className="px-5 py-3 text-xs font-medium text-soft">
-            Total expected {items.reduce((n, e) => n + e.expectedAttendees, 0)}
+            Total hours {fmtHours(hoursTotal(items))}{noEndNote(items)}
+            {" · "}expected {items.reduce((n, e) => n + e.expectedAttendees, 0)}
             {done && ` · actual ${items.reduce((n, e) => n + e.actualAttendees, 0)} · patients ${items.reduce((n, e) => n + e.patientsBooked, 0)}`}
           </li>
         </ul>
@@ -281,6 +297,7 @@ export default async function PerformanceReport({ searchParams }: { searchParams
               <th>Meeting / event</th>
               <th>Business</th>
               <th>Type</th>
+              <th className="text-right">Hours</th>
               <th className="text-right">Expected</th>
               {done ? <>
                 <th className="text-right">Actual</th>
@@ -295,6 +312,7 @@ export default async function PerformanceReport({ searchParams }: { searchParams
                   <td><RecordLink href={`/events/${e.id}`}>{e.name}</RecordLink></td>
                   <td className="text-soft">{e.business ?? "—"}</td>
                   <td className="text-soft">{e.type}</td>
+                  <td className="whitespace-nowrap text-right">{fmtHours(e.bookedMinutes)}</td>
                   <td className="text-right">{e.expectedAttendees}</td>
                   {done ? <>
                     <td className="text-right">{e.actualAttendees}</td>
@@ -305,7 +323,10 @@ export default async function PerformanceReport({ searchParams }: { searchParams
                 </tr>
               ))}
               <tr>
-                <td className="font-medium" colSpan={done ? 4 : 5}>Total</td>
+                <td className="font-medium" colSpan={done ? 4 : 5}>
+                  Total<span className="font-normal text-xs text-faint">{noEndNote(items)}</span>
+                </td>
+                <td className="whitespace-nowrap text-right font-medium">{fmtHours(hoursTotal(items))}</td>
                 <td className="text-right font-medium">{items.reduce((n, e) => n + e.expectedAttendees, 0)}</td>
                 {done ? <>
                   <td className="text-right font-medium">{items.reduce((n, e) => n + e.actualAttendees, 0)}</td>
