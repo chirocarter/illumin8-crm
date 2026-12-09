@@ -18,6 +18,7 @@ import {
 import { parseSlotSettings } from "@/lib/screening";
 import { activeCityId, canAccessCity, CITY_COOKIE, resolveCityView } from "@/lib/scope";
 import { formatPhone } from "@/lib/phone";
+import { appointmentForLead, leadStatusAfterBooking, readBooking } from "@/lib/lead-booking";
 import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
 
 /**
@@ -861,7 +862,14 @@ function leadValues(fd: FormData) {
 }
 
 export async function createLead(fd: FormData) {
-  const [row] = await db.insert(s.leads).values({ ...leadValues(fd), ...(await stamp()) }).returning();
+  const booking = readBooking(fd);
+  const values = leadValues(fd);
+  if (booking) values.apptStatus = leadStatusAfterBooking(values.apptStatus);
+  const stamped = await stamp();
+  const [row] = await db.insert(s.leads).values({ ...values, ...stamped }).returning();
+  // "Booked appointment" ticked: make the real appointment too, so it shows on
+  // the event and in reports like any other booked appointment.
+  if (booking) await db.insert(s.appointments).values({ ...appointmentForLead(row, booking), ...stamped });
   const again = str(fd, "addAnother");
   done(again ? `/leads/new${again}` : `/leads/${row.id}`);
 }
