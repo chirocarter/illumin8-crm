@@ -9,12 +9,16 @@
 //   - Attended = status Completed / Follow-Up Needed and startsAt falls in
 //                range — like Events Held / Meetings Attended.
 //
+// Hours = how long each item is booked for (end minus start). An item with
+// only a start time shows no hours and is left out of the hours total.
+//
 // Internal meetings and time off are calendar blocks, not something booked
 // with a business, so they are left out of both lists.
 import { db, schema as s } from "@/db";
 import { and, count, eq, gte, inArray, lt, notInArray, type SQL } from "drizzle-orm";
 import { scopeConds } from "./scope";
 import type { MetricScope } from "./metrics";
+import { bookedMinutes } from "./dates";
 
 /** Event types that never appear on the itemised lists. */
 export const NOT_LISTED_EVENT_TYPES = ["Internal Meeting", "Time Off / Away"] as const;
@@ -28,7 +32,10 @@ export type WeekItem = {
   type: string;
   status: string;
   startsAt: string | null;
+  endsAt: string | null;
   bookedAt: string | null;
+  /** Booked length (end minus start) in minutes; null when there's no end time. */
+  bookedMinutes: number | null;
   business: string | null;
   expectedAttendees: number;
   actualAttendees: number;
@@ -48,6 +55,7 @@ async function itemsWhere(where: SQL, orderBy: "startsAt" | "bookedAt"): Promise
       type: s.events.type,
       status: s.events.status,
       startsAt: s.events.startsAt,
+      endsAt: s.events.endsAt,
       bookedAt: s.events.bookedAt,
       business: s.accounts.name,
       expectedAttendees: s.events.expectedAttendees,
@@ -70,7 +78,11 @@ async function itemsWhere(where: SQL, orderBy: "startsAt" | "bookedAt"): Promise
     : [];
   const byEvent = new Map(counts.map((c) => [c.eventId, Number(c.n)]));
 
-  return rows.map((r) => ({ ...r, patientsBooked: byEvent.get(r.id) ?? 0 }));
+  return rows.map((r) => ({
+    ...r,
+    bookedMinutes: bookedMinutes(r.startsAt, r.endsAt),
+    patientsBooked: byEvent.get(r.id) ?? 0,
+  }));
 }
 
 /** Meetings and events booked during [from, to] (date-only, inclusive). */

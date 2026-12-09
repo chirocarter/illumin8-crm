@@ -208,3 +208,39 @@ export function fmtMoney(n: number | null | undefined): string {
   if (!n) return "$0";
   return "$" + Math.round(n).toLocaleString("en-US");
 }
+
+// ===================== Booked hours =====================
+
+const STAMP = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?/;
+
+/** Wall-clock minutes since the epoch for a stored "YYYY-MM-DDTHH:MM[:SS]", or null without a time. */
+function wallMinutes(iso: string): number | null {
+  const m = iso.match(STAMP);
+  if (!m) return null;
+  const [, y, mo, d, h, mi] = m.map(Number);
+  return Date.UTC(y, mo - 1, d, h, mi) / 60000;
+}
+
+/**
+ * How long a meeting or event is booked for, in minutes: end minus start.
+ *
+ * Null when there is no real block to measure — no start, no end (only a start
+ * time was picked), a date with no time, or an end that isn't after the start.
+ * Null items show no hours and are left out of hours totals; they never count
+ * as zero. Measured on the wall clock, so an evening event reads the same
+ * length on any server.
+ */
+export function bookedMinutes(startsAt: string | null | undefined, endsAt: string | null | undefined): number | null {
+  if (!startsAt || !endsAt) return null;
+  const a = wallMinutes(startsAt), b = wallMinutes(endsAt);
+  if (a === null || b === null || b <= a) return null;
+  return b - a;
+}
+
+/** "1h 30m", "2h", "45m"; "—" for no hours. */
+export function fmtHours(minutes: number | null | undefined): string {
+  if (minutes == null) return "—";
+  const h = Math.floor(minutes / 60), m = Math.round(minutes % 60);
+  if (h === 0) return `${m}m`;
+  return m === 0 ? `${h}h` : `${h}h ${m}m`;
+}
