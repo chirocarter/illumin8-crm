@@ -4,6 +4,7 @@ import ActivityWizard from "@/components/ActivityWizard";
 import { cityWhere } from "@/lib/scope";
 import type { SP } from "@/lib/lists";
 import { spStr } from "@/lib/lists";
+import { formatPhone } from "@/lib/phone";
 
 export const metadata = { title: "Log Activity" };
 export const dynamic = "force-dynamic";
@@ -30,7 +31,7 @@ export default async function LogActivityPage({ searchParams }: { searchParams: 
   return (
     <ActivityWizard
       accounts={accounts.map((a) => ({
-        id: a.id, name: a.name, status: a.status, relationship: a.relationshipStrength,
+        id: a.id, name: a.name, status: a.status, relationship: a.relationshipStrength, phone: formatPhone(a.phone),
       }))}
       contacts={contacts.map((c) => ({ id: c.id, name: `${c.firstName} ${c.lastName}`.trim(), accountId: c.accountId, title: c.title }))}
       leads={leads.map((l) => ({
