@@ -240,7 +240,7 @@ export default async function PerformanceReport({ searchParams }: { searchParams
     return n === 0 ? "" : ` (${n} with no end time not counted)`;
   };
 
-  // One row per meeting or event. Shared by both sections so the columns line
+  // One row per event (meetings are left out). Shared by both sections so the columns line
   // up on paper; "attended" adds what actually happened.
   const itemTable = (title: string, hint: string, items: WeekItem[], done: boolean) => (
     <Card className="mt-5 print-flow">
@@ -294,7 +294,7 @@ export default async function PerformanceReport({ searchParams }: { searchParams
             <thead><tr>
               {!done && <th>Booked on</th>}
               <th>{done ? "Date" : "Takes place"}</th>
-              <th>Meeting / event</th>
+              <th>Event</th>
               <th>Business</th>
               <th>Type</th>
               <th className="text-right">Hours</th>
@@ -610,7 +610,7 @@ export default async function PerformanceReport({ searchParams }: { searchParams
         </Card>
       </div>
 
-      {/* The itemised lists behind the meeting and event counts above, so the
+      {/* The itemised lists behind the event counts above (events only, no meetings), so the
           PDF says which ones moved this period. Definitions in week-items.ts. */}
       {itemTable("Items Attended", `Completed, dated this ${unit}`, attended, true)}
       {itemTable("Items Booked", `Booked this ${unit}`, booked, false)}
@@ -654,9 +654,10 @@ export default async function PerformanceReport({ searchParams }: { searchParams
         Meetings Attended and Events Held lines below count the same work from the calendar and are not added on top.
         Definitions match the Command Center and weekly reports — one source of truth. “Booked” counts appointments created in
         the period; “charged” and “collected” sum their amounts. Goal targets are the weekly goals from Settings, scaled to the period length.
-        “Items Attended” lists meetings and events marked Completed or Follow-Up Needed whose date falls in the period;
-        “Items Booked” lists those first booked in the period, whatever date they happen. Internal meetings and time off are
-        left out. Patients booked counts appointments linked to that meeting or event, including ones booked after it.
+        “Items Attended” lists events marked Completed or Follow-Up Needed whose date falls in the period;
+        “Items Booked” lists events first booked in the period, whatever date they happen. Meetings, internal meetings and
+        time off are left out. Hours are each event’s end time minus its start time; an event with no end time shows no hours
+        and is not in the total. Patients booked counts appointments linked to that event, including ones booked after it.
         {period === "custom"
           ? ` This is a custom ${curDays}-day range compared with the ${curDays} days immediately before it.`
           : " Weeks run Friday through Thursday."}

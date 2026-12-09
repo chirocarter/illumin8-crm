@@ -190,7 +190,7 @@ export const CAMPAIGN_TYPES = [
 export const CAMPAIGN_STATUSES = ["Draft", "Active", "Paused", "Completed"] as const;
 
 export const EVENT_TYPES = [
-  "Lunch and Learn", "Gym Screening", "Community Event", "Expo / Booth",
+  "Lunch and Learn", "Gym Screening", "Screening Event", "Community Event", "Expo / Booth",
   "Dental CE / Ergonomics Presentation", "Office Visit", "Partner Event",
   // Calendar-only entries: internal meetings and blocked-out time. They are
   // events so they appear on the calendar, but they are not outreach and are
