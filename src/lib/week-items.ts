@@ -1,5 +1,5 @@
 // The itemised lists behind the Performance Report's "Items Booked" and
-// "Items Attended" sections: one row per meeting or event, so the PDF shows
+// "Items Attended" sections: one row per event (no meetings), so the PDF shows
 // WHICH ones moved this period rather than only how many.
 //
 // Same date rules as the counts in metrics.ts, so a list and its headline
@@ -12,16 +12,17 @@
 // Hours = how long each item is booked for (end minus start). An item with
 // only a start time shows no hours and is left out of the hours total.
 //
-// Internal meetings and time off are calendar blocks, not something booked
-// with a business, so they are left out of both lists.
+// Events only: meetings, internal meetings and time off are left out of both
+// lists (the same types Events Booked / Held leave out).
 import { db, schema as s } from "@/db";
 import { and, count, eq, gte, inArray, lt, notInArray, type SQL } from "drizzle-orm";
 import { scopeConds } from "./scope";
+import { NON_OUTREACH_EVENT_TYPES } from "./taxonomy";
 import type { MetricScope } from "./metrics";
 import { bookedMinutes } from "./dates";
 
-/** Event types that never appear on the itemised lists. */
-export const NOT_LISTED_EVENT_TYPES = ["Internal Meeting", "Time Off / Away"] as const;
+/** Event types that never appear on the itemised lists: meetings and calendar blocks. */
+export const NOT_LISTED_EVENT_TYPES = NON_OUTREACH_EVENT_TYPES;
 
 /** Statuses that mean the meeting or event actually happened. */
 export const ATTENDED_STATUSES = ["Completed", "Follow-Up Needed"] as const;
@@ -85,7 +86,7 @@ async function itemsWhere(where: SQL, orderBy: "startsAt" | "bookedAt"): Promise
   }));
 }
 
-/** Meetings and events booked during [from, to] (date-only, inclusive). */
+/** Events booked during [from, to] (date-only, inclusive). */
 export function itemsBooked(from: string, to: string, scope: MetricScope = {}) {
   return itemsWhere(and(
     gte(s.events.bookedAt, from), lt(s.events.bookedAt, upper(to)),
@@ -94,7 +95,7 @@ export function itemsBooked(from: string, to: string, scope: MetricScope = {}) {
   )!, "bookedAt");
 }
 
-/** Meetings and events that took place during [from, to] and were completed. */
+/** Events that took place during [from, to] and were completed. */
 export function itemsAttended(from: string, to: string, scope: MetricScope = {}) {
   return itemsWhere(and(
     inArray(s.events.status, [...ATTENDED_STATUSES]),
