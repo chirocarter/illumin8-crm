@@ -10,6 +10,7 @@ import { normalizePublicForm, isScreeningForm, SCREENING_SYMPTOMS } from "@/lib/
 import { formatPhone, phoneKey } from "@/lib/phone";
 import { screeningState } from "@/lib/screening-intake";
 import { dbNow } from "@/lib/dates";
+import { parseLang, langQuery } from "@/lib/join-i18n";
 
 const clean = (fd: FormData, key: string, max: number) =>
   String(fd.get(key) ?? "").trim().slice(0, max);
@@ -49,12 +50,15 @@ async function submitScreening(fd: FormData, campaign: Campaign, token: string, 
   firstName: string; lastName: string; phone: string | null; email: string;
 }) {
   const { firstName, lastName, phone, email } = person;
+  // English or Spanish view of the same form: every redirect keeps the language.
+  const lang = parseLang(fd.get("lang"));
+  const q = langQuery(lang, "&");
   if (fd.get("confirm") !== "yes" || !firstName || !lastName || phoneKey(phone).length < 7) {
-    redirect(`/join/${token}?error=1`);
+    redirect(`/join/${token}?error=1${q}`);
   }
 
   const state = await screeningState(campaign);
-  if (state.closed) redirect(`/join/${token}`); // the page explains why
+  if (state.closed) redirect(`/join/${token}${langQuery(lang, "?")}`); // the page explains why
 
   // Only boxes from the fixed list are kept. This is not a health record: no
   // free text, nothing beyond which of these were ticked.
@@ -68,12 +72,14 @@ async function submitScreening(fd: FormData, campaign: Campaign, token: string, 
     // A window that looks full here may still free up or fill before the
     // insert — the insert decides, not this snapshot.
     if (picked) slot = picked.start;
-    else if (state.windows.some((w) => !w.full)) redirect(`/join/${token}?error=pick`);
+    else if (state.windows.some((w) => !w.full)) redirect(`/join/${token}?error=pick${q}`);
     else waitlist = true;
   }
 
   const own = { cityId: campaign.cityId, userId: campaign.userId };
   const bits = [`Wants to take part in the spinal health screening${state.event ? ` at ${state.event.name}` : ""}`];
+  // Whoever calls them back should know to call in Spanish.
+  if (lang === "es") bits.push("Signed up on the Spanish form (may prefer Spanish)");
   if (symptoms.length) bits.push(`Symptoms: ${symptoms.join(", ")}`);
   if (waitlist) bits.push("Waitlist — every screening time was full");
 
@@ -100,11 +106,11 @@ async function submitScreening(fd: FormData, campaign: Campaign, token: string, 
     }]);
     if (!booked) {
       await db.delete(s.leads).where(eq(s.leads.id, lead.id));
-      redirect(`/join/${token}?error=slot`);
+      redirect(`/join/${token}?error=slot${q}`);
     }
   }
 
-  redirect(`/join/thanks?f=screening${slot ? `&t=${encodeURIComponent(slot)}` : ""}${waitlist ? "&w=1" : ""}`);
+  redirect(`/join/thanks?f=screening${slot ? `&t=${encodeURIComponent(slot)}` : ""}${waitlist ? "&w=1" : ""}${q}`);
 }
 
 export async function submitPublicLead(fd: FormData) {

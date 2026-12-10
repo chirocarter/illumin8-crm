@@ -13,6 +13,10 @@
 //                  Stripe checkout (then scheduling); Learn more first → a
 //                  contact form (lead). Offer copy: lib/bundle-offer.ts
 //
+// Both screening forms can be shown in English or Spanish: an English | Español
+// toggle in the hero, or a link with ?lang=es. Same campaign, same windows and
+// same capacity either way; copy lives in lib/join-i18n.ts.
+//
 // Both screening forms open with a sample neck EMG read-out (NeckScanPreview)
 // so people see what the screening is before they sign up.
 //
@@ -33,9 +37,9 @@ import {
   normalizePublicForm, isScreeningForm, PARTNERSHIP_INTERESTS, SCREENING_SYMPTOMS, type PublicFormType,
 } from "@/lib/taxonomy";
 import { screeningState, type ScreeningState } from "@/lib/screening-intake";
-import { fmtSlotTime, SCREENING_SLOT_MINUTES } from "@/lib/screening";
-import { fmtDate } from "@/lib/dates";
+import { fmtSlotTime } from "@/lib/screening";
 import { submitPublicLead } from "./actions";
+import { parseLang, SCREENING_COPY, symptomLabel, fmtDateFor, timeFor } from "@/lib/join-i18n";
 
 export const metadata = { title: "Illumin8 Chiropractic" };
 export const dynamic = "force-dynamic";
@@ -99,10 +103,10 @@ const labelCls = "mb-1.5 block text-[0.8rem] font-medium text-neutral-500";
 
 export default async function JoinPage({ params, searchParams }: {
   params: Promise<{ token: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; lang?: string }>;
 }) {
   const { token } = await params;
-  const { error } = await searchParams;
+  const { error, lang: langParam } = await searchParams;
   const campaign = await db.query.campaigns.findFirst({ where: eq(s.campaigns.publicToken, token) });
   if (!campaign || campaign.status === "Completed") notFound();
 
@@ -129,12 +133,15 @@ export default async function JoinPage({ params, searchParams }: {
   // Every window taken: still take their details, as a waitlist.
   const waitlist = formType === "screening_slots" && windows.length > 0 && openWindows === 0;
   const eventName = screening?.event?.name ?? null;
+  // Only the screening forms are translated; every other form stays English.
+  const lang = isScreening ? parseLang(langParam) : "en";
+  const tx = SCREENING_COPY[lang];
 
   const chips = isScreening
     ? [
-        ...(screening?.date ? [fmtDate(screening.date)] : []),
+        ...(screening?.date ? [fmtDateFor(screening.date, lang)] : []),
         ...(screening?.event?.locationText ? [screening.event.locationText.slice(0, 40)] : []),
-        windows.length ? `${SCREENING_SLOT_MINUTES}-minute times` : "Takes 1 minute",
+        windows.length ? tx.chipSlots : tx.chipQuick,
       ]
     : isContact
     ? ["Takes 30 seconds", "No spam"]
@@ -143,27 +150,45 @@ export default async function JoinPage({ params, searchParams }: {
         "2-minute sign-up",
         "No spam",
       ];
-  const sub = isScreening && eventName ? `at ${eventName}` : cfg.sub;
+  const sub = !isScreening ? cfg.sub
+    : eventName ? tx.atEvent(eventName)
+    : formType === "screening_slots" ? tx.subSlots : tx.subInterest;
+  const title = isScreening ? tx.headline : headline;
+  const cta = waitlist ? tx.ctaWaitlist
+    : !isScreening ? cfg.cta
+    : formType === "screening_slots" ? tx.ctaSlots : tx.ctaInterest;
   const errorText =
-    error === "slot" ? "Sorry — that time was just taken. Please pick another."
-    : error === "pick" ? "Please pick a time for your screening."
-    : isScreening ? "Please confirm you'd like to take part, and add your first and last name and a phone number."
+    error === "slot" ? tx.errSlot
+    : error === "pick" ? tx.errPick
+    : isScreening ? tx.errMissing
     : contactLike ? "Please add your first name and a phone number."
     : isBusiness ? "Please add your business name, your name, and a phone number or email."
     : "Please add your name and a phone number or email.";
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-white sm:flex sm:items-start sm:justify-center sm:bg-gradient-to-b sm:from-[#fff7ed] sm:to-[#f4f4f5] sm:px-4 sm:py-8">
+    <div lang={lang} className="min-h-screen w-full overflow-x-hidden bg-white sm:flex sm:items-start sm:justify-center sm:bg-gradient-to-b sm:from-[#fff7ed] sm:to-[#f4f4f5] sm:px-4 sm:py-8">
       <div className="min-h-screen w-full overflow-hidden bg-white sm:min-h-0 sm:max-w-md sm:rounded-[1.75rem] sm:shadow-[0_10px_40px_-8px_rgba(180,83,9,0.25)]">
         {/* Hero */}
         <div className="relative overflow-hidden bg-gradient-to-br from-brand-from to-brand-to px-6 pb-8 pt-9 text-center text-white">
           <div aria-hidden className="pointer-events-none absolute -top-20 left-1/2 h-56 w-56 -translate-x-1/2 rounded-full bg-white/20 blur-2xl" />
           <div aria-hidden className="pointer-events-none absolute -bottom-16 -right-10 h-40 w-40 rounded-full bg-black/10 blur-2xl" />
+          {isScreening && (
+            // Language toggle. Plain links, so it works before any JS loads and
+            // a Spanish link can be shared on its own (?lang=es).
+            <nav aria-label="Language / Idioma" className="relative mx-auto -mt-4 mb-4 flex w-fit rounded-full bg-black/15 p-0.5 text-xs font-semibold ring-1 ring-white/30">
+              {([["en", "English", `/join/${token}`], ["es", "Español", `/join/${token}?lang=es`]] as const).map(([code, label, href]) => (
+                <a key={code} href={href} lang={code} hrefLang={code} aria-current={lang === code ? "true" : undefined}
+                  className={`rounded-full px-3 py-1.5 transition-colors ${lang === code ? "bg-white text-[#b45309] shadow-sm" : "text-white/90 hover:text-white"}`}>
+                  {label}
+                </a>
+              ))}
+            </nav>
+          )}
           <span className="relative mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-white/20 ring-1 ring-white/40 backdrop-blur-sm">
             <Icon name="sunrise" className="h-8 w-8" />
           </span>
           <p className="relative text-[0.7rem] font-semibold uppercase tracking-[0.18em] text-white/85">Illumin8 Chiropractic</p>
-          <h1 className="relative mx-auto mt-2 max-w-xs break-words text-[1.55rem] font-bold leading-[1.15] tracking-tight">{headline}</h1>
+          <h1 className="relative mx-auto mt-2 max-w-xs break-words text-[1.55rem] font-bold leading-[1.15] tracking-tight">{title}</h1>
           <p className="relative mx-auto mt-2.5 max-w-xs break-words text-sm text-white/90">{sub}</p>
           {isBundle ? (
             // The two choices, up front. Each jumps to its own section below.
@@ -185,7 +210,7 @@ export default async function JoinPage({ params, searchParams }: {
         </div>
 
         {/* Screening forms show what the screening is before asking for a yes. */}
-        {isScreening && !screening?.closed && <NeckScanPreview />}
+        {isScreening && !screening?.closed && <NeckScanPreview lang={lang} />}
 
         {/* Option 1: book the bundle now — pay through Stripe, then schedule. */}
         {isBundle && (
@@ -221,14 +246,15 @@ export default async function JoinPage({ params, searchParams }: {
         {screening?.closed ? (
           <div className="px-6 pb-10 pt-8 text-center">
             <p className="text-base font-semibold text-neutral-900">
-              {screening.closed === "canceled" ? "This screening was canceled." : "This screening has already taken place."}
+              {screening.closed === "canceled" ? tx.closedCanceled : tx.closedPast}
             </p>
-            <p className="mt-1.5 text-sm text-neutral-500">Sign-ups are closed. Thanks for your interest!</p>
+            <p className="mt-1.5 text-sm text-neutral-500">{tx.closedBody}</p>
           </div>
         ) : (
         /* Form */
         <form action={submitPublicLead} className={`space-y-3.5 px-5 pb-8 sm:px-6 sm:pb-7 ${isBundle ? "pt-3" : "pt-6"}`}>
           <input type="hidden" name="token" value={token} />
+          {isScreening && <input type="hidden" name="lang" value={lang} />}
           {/* honeypot — hidden from humans */}
           <input type="text" name="company" tabIndex={-1} autoComplete="off" aria-hidden
             className="absolute -left-[9999px] h-0 w-0 opacity-0" />
@@ -238,8 +264,8 @@ export default async function JoinPage({ params, searchParams }: {
             <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-neutral-200 bg-white px-4 py-3 transition-colors has-checked:border-[#d97706] has-checked:bg-[#fdf3e3]">
               <input type="checkbox" name="confirm" value="yes" required className="mt-0.5 h-5 w-5 shrink-0 accent-[#d97706]" />
               <span className="text-[0.95rem] text-neutral-800">
-                Yes — I&rsquo;d like to take part in the spinal health screening
-                {eventName ? <> at <strong className="font-semibold">{eventName}</strong></> : " you're holding"}.
+                {tx.confirmLead}
+                {eventName ? <> {tx.confirmAt} <strong className="font-semibold">{eventName}</strong></> : tx.confirmNoEvent}.
               </span>
             </label>
           )}
@@ -253,11 +279,11 @@ export default async function JoinPage({ params, searchParams }: {
 
           <div className="grid grid-cols-2 gap-3">
             <label className="block">
-              <span className={labelCls}>{isBusiness ? "Your first name *" : "First name *"}</span>
+              <span className={labelCls}>{isBusiness ? "Your first name *" : isScreening ? tx.firstName : "First name *"}</span>
               <input name="firstName" required className={inputCls} autoComplete="given-name" />
             </label>
             <label className="block">
-              <span className={labelCls}>{isScreening ? "Last name *" : "Last name"}</span>
+              <span className={labelCls}>{isScreening ? tx.lastName : "Last name"}</span>
               <input name="lastName" required={isScreening} className={inputCls} autoComplete="family-name" />
             </label>
           </div>
@@ -272,12 +298,12 @@ export default async function JoinPage({ params, searchParams }: {
           {/* Stacked on a phone: side by side, an email address has ~140px. */}
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-3">
             <label className="block">
-              <span className={labelCls}>{contactLike || isScreening ? "Phone *" : "Phone"}</span>
+              <span className={labelCls}>{isScreening ? tx.phone : contactLike ? "Phone *" : "Phone"}</span>
               <input name="phone" type="tel" required={contactLike || isScreening} inputMode="tel"
                 className={inputCls} autoComplete="tel" placeholder="(505) 555-0123" />
             </label>
             <label className="block">
-              <span className={labelCls}>Email</span>
+              <span className={labelCls}>{isScreening ? tx.email : "Email"}</span>
               <input name="email" type="email" inputMode="email" className={inputCls} autoComplete="email" />
             </label>
           </div>
@@ -310,13 +336,13 @@ export default async function JoinPage({ params, searchParams }: {
 
           {isScreening && (
             <fieldset>
-              <legend className={labelCls}>Are you dealing with any of these right now? (optional)</legend>
+              <legend className={labelCls}>{tx.symptomsLegend}</legend>
               <div className="flex flex-wrap gap-2">
                 {SCREENING_SYMPTOMS.map((sym) => (
                   <label key={sym} className="cursor-pointer">
                     <input type="checkbox" name="symptom" value={sym} className="peer sr-only" />
                     <span className="block rounded-full border border-neutral-200 bg-white px-3 py-1.5 text-sm text-neutral-700 transition-colors peer-checked:border-[#d97706] peer-checked:bg-[#fdf3e3] peer-checked:text-[#b45309] peer-focus-visible:ring-2 peer-focus-visible:ring-[#fdf3e3]">
-                      {sym}
+                      {symptomLabel(sym, lang)}
                     </span>
                   </label>
                 ))}
@@ -326,21 +352,21 @@ export default async function JoinPage({ params, searchParams }: {
 
           {formType === "screening_slots" && windows.length > 0 && (waitlist ? (
             <p className="rounded-xl bg-[#fef7e8] px-3.5 py-2.5 text-sm text-[#b45309]">
-              Every time is taken right now. Leave your details and we&rsquo;ll add you to the waitlist.
+              {tx.waitlistNote}
             </p>
           ) : (
             <fieldset>
-              <legend className={labelCls}>Pick a {SCREENING_SLOT_MINUTES}-minute time *</legend>
+              <legend className={labelCls}>{tx.pickLegend}</legend>
               <p className="-mt-0.5 mb-2 text-xs text-neutral-500">
-                {screening?.date ? `${fmtDate(screening.date)} · ` : ""}{openWindows} of {windows.length} times open
+                {screening?.date ? `${fmtDateFor(screening.date, lang)} · ` : ""}{tx.openCount(openWindows, windows.length)}
               </p>
               <div className="grid grid-cols-3 gap-2">
                 {windows.map((w) => (
                   <label key={w.start} className={w.full ? "cursor-not-allowed" : "cursor-pointer"}>
                     <input type="radio" name="slot" value={w.start} required disabled={w.full} className="peer sr-only" />
                     <span className="block rounded-xl border border-neutral-200 bg-white px-1 py-2 text-center text-sm font-medium text-neutral-800 transition-colors peer-checked:border-[#d97706] peer-checked:bg-[#fdf3e3] peer-checked:text-[#b45309] peer-focus-visible:ring-2 peer-focus-visible:ring-[#fdf3e3] peer-disabled:border-neutral-100 peer-disabled:bg-neutral-50 peer-disabled:text-neutral-400">
-                      {fmtSlotTime(w.start)}
-                      {w.full && <span className="block text-[0.65rem] font-normal">Full</span>}
+                      {timeFor(fmtSlotTime(w.start), lang)}
+                      {w.full && <span className="block text-[0.65rem] font-normal">{tx.full}</span>}
                     </span>
                   </label>
                 ))}
@@ -414,9 +440,9 @@ export default async function JoinPage({ params, searchParams }: {
 
           <button type="submit"
             className="w-full rounded-full bg-[#d97706] py-3.5 text-[0.95rem] font-semibold text-white shadow-sm transition-all hover:bg-[#b45309] active:scale-[0.99]">
-            {waitlist ? "Join the waitlist" : cfg.cta}
+            {cta}
           </button>
-          <p className="pt-0.5 text-center text-xs text-neutral-400">{cfg.privacy}</p>
+          <p className="pt-0.5 text-center text-xs text-neutral-400">{isScreening ? tx.privacy : cfg.privacy}</p>
         </form>
         )}
       </div>

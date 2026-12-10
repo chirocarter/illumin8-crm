@@ -210,6 +210,48 @@ test("closed: a screening day in the past, or a canceled event, takes no sign-up
 });
 
 // ---------------------------------------------------------------------------
+// English / Spanish: one form, one set of windows
+// ---------------------------------------------------------------------------
+
+test("spanish: both languages book the same windows; Spanish stays Spanish through every redirect", async () => {
+  campaign("bilingual", "screening_slots", { slots_start: at("10:00"), slots_end: at("10:20"), slot_capacity: 1 });
+  const es = { lang: "es" };
+
+  // A Spanish sign-up takes 10:00 and lands on the Spanish thank-you page.
+  assert.equal(await submit("bilingual", { ...person(20), ...es, slot: at("10:00") }), `/join/thanks?f=screening&t=${at("10:00")}&lang=es`);
+  const lead = one<{ notes: string }>("select notes from leads where first_name = 'Person20'");
+  assert.match(lead.notes, /Signed up on the Spanish form/);
+
+  // That window is now full for the English view too, and vice versa.
+  assert.equal(await submit("bilingual", { ...person(21), slot: at("10:00") }), "/join/bilingual?error=slot");
+  assert.equal(await submit("bilingual", { ...person(22), slot: at("10:10") }), `/join/thanks?f=screening&t=${at("10:10")}`);
+  assert.equal(await submit("bilingual", { ...person(23), ...es, slot: at("10:10") }), "/join/bilingual?error=slot&lang=es");
+
+  // Errors and the waitlist keep ?lang=es; English URLs are unchanged.
+  assert.equal(await submit("bilingual", { ...person(24), ...es, firstName: "" }), "/join/bilingual?error=1&lang=es");
+  assert.equal(await submit("bilingual", { ...person(25), ...es }), "/join/thanks?f=screening&w=1&lang=es");
+  assert.equal(await submit("bilingual", { ...person(26), lang: "fr" }), "/join/thanks?f=screening&w=1", "unknown language → English");
+  const english = one<{ notes: string }>("select notes from leads where first_name = 'Person22'");
+  assert.doesNotMatch(english.notes, /Spanish/);
+});
+
+test("spanish: labels, dates and times read naturally; stored values stay English", async () => {
+  const i18n = await import("@/lib/join-i18n");
+  const { SCREENING_SYMPTOMS } = await import("@/lib/taxonomy");
+  assert.equal(i18n.fmtDateFor("2026-12-18", "es"), "viernes 18 de diciembre");
+  assert.equal(i18n.fmtDateFor("2026-12-18T08:30:00", "en"), "Fri, Dec 18");
+  assert.equal(i18n.timeFor(m.screening.fmtSlotRange("2026-12-18T11:55:00"), "es"), "11:55 a.m.–12:05 p.m.");
+  assert.equal(i18n.timeFor(m.screening.fmtSlotTime("2026-12-18T08:30:00"), "en"), "8:30 AM");
+  for (const sym of SCREENING_SYMPTOMS) {
+    assert.notEqual(i18n.symptomLabel(sym, "es"), sym, `missing Spanish for ${sym}`);
+    assert.equal(i18n.symptomLabel(sym, "en"), sym);
+  }
+  assert.equal(i18n.parseLang("es"), "es");
+  assert.equal(i18n.parseLang("ES"), "en");
+  assert.equal(i18n.parseLang(null), "en");
+});
+
+// ---------------------------------------------------------------------------
 // The time sheet
 // ---------------------------------------------------------------------------
 
