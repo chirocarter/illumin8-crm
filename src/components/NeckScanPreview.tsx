@@ -10,6 +10,7 @@
 import {
   neckScanRows, SCAN_LEVELS, FIGURE, VIEW, CENTER_X, VERTEBRA, type BarGeom, type ScanLevel,
 } from "@/lib/neck-scan";
+import { SCAN_COPY, type Lang } from "@/lib/join-i18n";
 
 const LEVELS: ScanLevel[] = [0, 1, 2, 3];
 
@@ -33,26 +34,27 @@ function Bar({ b }: { b: BarGeom }) {
   );
 }
 
-export function NeckScanPreview() {
+export function NeckScanPreview({ lang = "en" }: { lang?: Lang }) {
   const rows = neckScanRows();
   const f = FIGURE;
+  const t = SCAN_COPY[lang];
 
   return (
     <section className="px-5 pt-6 sm:px-6">
       <style>{CSS}</style>
-      <p className="text-[0.7rem] font-semibold uppercase tracking-[0.16em] text-[#b45309]">What you&rsquo;ll get</p>
+      <p className="text-[0.7rem] font-semibold uppercase tracking-[0.16em] text-[#b45309]">{t.kicker}</p>
       <h2 className="mt-1 text-[1.15rem] font-bold leading-snug tracking-tight text-neutral-900">
-        A neck scan, vertebra by vertebra
+        {t.title}
       </h2>
 
       <div className="relative mt-3 overflow-hidden rounded-2xl bg-[#f7ece3] ring-1 ring-[#efdccd]">
         <span className="absolute left-3 top-3 z-10 rounded-full bg-white/85 px-2.5 py-1 text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-[#8a5240] ring-1 ring-[#ead6c8]">
-          Sample read-out
+          {t.sample}
         </span>
         <svg
           viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}`}
           role="img"
-          aria-label="Sample neck EMG read-out: a bar on the left and right of each vertebra from C1 to C7, coloured normal, mild, moderate or high."
+          aria-label={t.aria}
           className="block h-auto w-full"
         >
           <defs>
@@ -110,16 +112,14 @@ export function NeckScanPreview() {
             <span key={l} className="flex items-center gap-1.5">
               <span aria-hidden className="inline-block h-2.5 w-4 rounded-[3px]"
                 style={{ background: s.fill, boxShadow: `inset 0 0 0 1.2px ${s.stroke}` }} />
-              {s.label}
+              {t.levels[l]}
             </span>
           );
         })}
       </div>
 
       <p className="mt-3 text-[0.9rem] leading-relaxed text-neutral-600">
-        Surface EMG sensors rest lightly on the skin &mdash; no needles &mdash; and measure muscle tension on each
-        side of your neck, at every vertebra from <span className="font-semibold text-neutral-800">C1 to C7</span>.
-        You&rsquo;ll see your own results right there, and we&rsquo;ll walk you through them.
+        {t.body[0]}<span className="font-semibold text-neutral-800">{t.body[1]}</span>{t.body[2]}
       </p>
     </section>
   );
