@@ -4,6 +4,7 @@ import { db, schema as s } from "@/db";
 import { eq } from "drizzle-orm";
 import { cityWhere } from "@/lib/scope";
 import type { schema } from "@/db";
+import { BookedApptFields } from "./BookedApptFields";
 
 type Lead = typeof schema.leads.$inferSelect;
 
@@ -71,6 +72,7 @@ export default async function LeadForm({ action, lead, defaults, addAnotherQS }:
               {locations.map((loc) => <option key={loc.id} value={loc.id}>{loc.name}</option>)}
             </select>
           </Field>
+          {!l && <BookedApptFields />}
           <Field label="Notes" className="md:col-span-2">
             <textarea name="notes" rows={2} defaultValue={l?.notes ?? ""} className={inputCls}
               placeholder="Outreach notes only — no health information" />
