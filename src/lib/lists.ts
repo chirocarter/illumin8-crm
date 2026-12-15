@@ -15,6 +15,8 @@ import { followUpCondition } from "./followups";
 import { meetingsOnly, outreachEventsOnly } from "./metrics";
 import { humanCountableEvents, AI_REVIEW_PENDING, AI_REVIEW_REJECTED } from "./ai-review";
 import { accountParam, appointmentViaAccount, eventViaAccount, leadViaAccount } from "./partners";
+import { phoneQueryDigits } from "./phone";
+import { phoneContains } from "./phone-sql";
 
 export type SP = Record<string, string | string[] | undefined>;
 
@@ -110,7 +112,11 @@ function applySort(sp: SP, map: SortMap, fallback: SQL[]): SQL[] {
 export async function listAccounts(sp: SP) {
   const conds: SQL[] = await scopeStart(sp, s.accounts);
   const q = spStr(sp, "q");
-  if (q) conds.push(like(s.accounts.name, `%${q}%`));
+  if (q) {
+    const digits = phoneQueryDigits(q);
+    const byName = like(s.accounts.name, `%${q}%`);
+    conds.push(digits ? or(byName, phoneContains(s.accounts.phone, digits))! : byName);
+  }
   // Status is multi-select: pick every status you want shown.
   const statuses = spAll(sp, "status");
   if (statuses.length) conds.push(inArray(s.accounts.status, statuses));
@@ -160,7 +166,13 @@ export async function listAccounts(sp: SP) {
 export async function listContacts(sp: SP) {
   const conds: SQL[] = await scopeStart(sp, s.contacts);
   const q = spStr(sp, "q");
-  if (q) conds.push(or(like(s.contacts.firstName, `%${q}%`), like(s.contacts.lastName, `%${q}%`))!);
+  if (q) {
+    const digits = phoneQueryDigits(q);
+    conds.push(or(
+      like(s.contacts.firstName, `%${q}%`), like(s.contacts.lastName, `%${q}%`),
+      ...(digits ? [phoneContains(s.contacts.phone, digits)] : []),
+    )!);
+  }
   const accountId = spNum(sp, "accountId");
   if (accountId) conds.push(eq(s.contacts.accountId, accountId));
   const type = spStr(sp, "contactType");

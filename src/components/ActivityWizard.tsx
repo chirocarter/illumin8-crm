@@ -18,6 +18,7 @@ import {
   LEAD_APPT_STATUSES, RELATIONSHIP_STRENGTHS, MEETING_EVENT_TYPES, APPOINTMENT_BOOKED_OUTCOME, outcomesFor,
 } from "@/lib/taxonomy";
 import { addDays, fmtDate, nowISO, todayISO } from "@/lib/dates";
+import { phoneMatches, phoneQueryDigits } from "@/lib/phone";
 import { Icon } from "./icons";
 import { DateTimeField, EndTimeField } from "./DateTimeField";
 
@@ -516,7 +517,8 @@ export default function ActivityWizard({ accounts, contacts, leads, opportunitie
           <input autoFocus value={search} onChange={(e) => setSearch(e.target.value)}
             placeholder="Search businesses…" className={inputBox} />
           {(() => {
-            const matches = accounts.filter((a) => a.name.toLowerCase().includes(search.toLowerCase()));
+            const digits = phoneQueryDigits(search);
+            const matches = accounts.filter((a) => a.name.toLowerCase().includes(search.toLowerCase()) || phoneMatches(a.phone, digits));
             return (
               <div className="max-h-[46vh] space-y-2 overflow-y-auto pr-1">
                 {matches.slice(0, 50).map((a) => (
@@ -645,7 +647,8 @@ export default function ActivityWizard({ accounts, contacts, leads, opportunitie
           <input autoFocus value={search} onChange={(e) => setSearch(e.target.value)}
             placeholder="Search leads and contacts…" className={inputBox} />
           {(() => {
-            const leadMatches = leads.filter((l) => l.name.toLowerCase().includes(search.toLowerCase()));
+            const digits = phoneQueryDigits(search);
+            const leadMatches = leads.filter((l) => l.name.toLowerCase().includes(search.toLowerCase()) || phoneMatches(l.phone, digits));
             const contactMatches = contacts.filter((c) => c.name.toLowerCase().includes(search.toLowerCase()));
             const hidden = Math.max(0, leadMatches.length - 30) + Math.max(0, contactMatches.length - 30);
             return (

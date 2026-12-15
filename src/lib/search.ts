@@ -4,6 +4,8 @@
 import { db, schema as s } from "@/db";
 import { and, eq, like, or, type SQL } from "drizzle-orm";
 import { activeCityId } from "./scope";
+import { phoneQueryDigits } from "./phone";
+import { phoneContains } from "./phone-sql";
 import { humanCountableEvents } from "./ai-review";
 
 export const SEARCH_GROUPS = [
@@ -23,6 +25,11 @@ export type SearchHit = {
 
 export async function globalSearch(q: string, limitPerGroup = 5): Promise<SearchHit[]> {
   const term = `%${q.trim()}%`;
+  // A query that looks like a phone number also matches stored numbers by
+  // digits, whatever punctuation either side was typed with.
+  const digits = phoneQueryDigits(q);
+  const orPhone = (cond: SQL, col: Parameters<typeof phoneContains>[0]) =>
+    digits ? or(cond, phoneContains(col, digits))! : cond;
   // Search only the city you're working in — the other market's records are
   // never what you're reaching for mid-task.
   const city = await activeCityId();
@@ -30,13 +37,13 @@ export async function globalSearch(q: string, limitPerGroup = 5): Promise<Search
     city ? and(col, eq(cityCol, city)) : col;
 
   const [accounts, contacts, leads, opportunities, events, campaigns] = await Promise.all([
-    db.query.accounts.findMany({ where: inCity(like(s.accounts.name, term), s.accounts.cityId), limit: limitPerGroup }),
+    db.query.accounts.findMany({ where: inCity(orPhone(like(s.accounts.name, term), s.accounts.phone), s.accounts.cityId), limit: limitPerGroup }),
     db.query.contacts.findMany({
-      where: inCity(or(like(s.contacts.firstName, term), like(s.contacts.lastName, term), like(s.contacts.email, term))!, s.contacts.cityId),
+      where: inCity(orPhone(or(like(s.contacts.firstName, term), like(s.contacts.lastName, term), like(s.contacts.email, term))!, s.contacts.phone), s.contacts.cityId),
       limit: limitPerGroup,
     }),
     db.query.leads.findMany({
-      where: inCity(or(like(s.leads.firstName, term), like(s.leads.lastName, term), like(s.leads.phone, term))!, s.leads.cityId),
+      where: inCity(orPhone(or(like(s.leads.firstName, term), like(s.leads.lastName, term), like(s.leads.phone, term))!, s.leads.phone), s.leads.cityId),
       limit: limitPerGroup,
     }),
     db.query.opportunities.findMany({ where: inCity(like(s.opportunities.name, term), s.opportunities.cityId), limit: limitPerGroup }),
