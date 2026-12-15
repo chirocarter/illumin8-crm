@@ -33,3 +33,26 @@ export function formatPhone(raw: string | null | undefined): string | null {
 export function phoneKey(raw: string | null | undefined): string {
   return String(raw ?? "").replace(/\D/g, "");
 }
+
+/**
+ * If a search box query looks like a phone number, the digits to look for;
+ * otherwise null.
+ *
+ * Stored numbers are formatted "(505) 555-0123", so a plain text match misses
+ * "5055550123", "505-555-0123" or "505.555.0123". Searching compares digits
+ * only. A query counts as a phone number when it is made of digits and phone
+ * punctuation alone, with at least 3 digits, so "Studio 54" stays a name search.
+ * A leading US country code is dropped so "+1 505 555 0123" still matches.
+ */
+export function phoneQueryDigits(q: string | null | undefined): string | null {
+  const trimmed = String(q ?? "").trim();
+  if (!/^[\d\s().+\-]+$/.test(trimmed)) return null;
+  let digits = trimmed.replace(/\D/g, "");
+  if (digits.length === 11 && digits.startsWith("1")) digits = digits.slice(1);
+  return digits.length >= 3 ? digits : null;
+}
+
+/** True when a stored phone contains the query's digits (see phoneQueryDigits). */
+export function phoneMatches(phone: string | null | undefined, digits: string | null): boolean {
+  return !!digits && phoneKey(phone).includes(digits);
+}
